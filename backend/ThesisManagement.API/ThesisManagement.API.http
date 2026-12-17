@@ -1,0 +1,6 @@
+@ThesisManagement.API_HostAddress = http://localhost:5010
+
+GET {{ThesisManagement.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
