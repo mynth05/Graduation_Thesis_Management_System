@@ -480,3 +480,23 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Personal coursework documents
+/docs/**/*.pdf
+/docs/**/*.docx
+Phan_cong_BTL_OOP_cap_nhat.docx
+_2026_1__BTL_OOP.pdf
+Checklist_BTL_LTHDT_v2.pdf
+
+# Local configuration and credentials
+.env.*
+!.env.example
+!.env.template
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.Secrets.json
+secrets.json
+credentials.json
+*.pem
+*.key
+*.p12
