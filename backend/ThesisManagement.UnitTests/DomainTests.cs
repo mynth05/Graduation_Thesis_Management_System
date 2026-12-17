@@ -1,0 +1,589 @@
+using ThesisManagement.Domain.Entities;
+using ThesisManagement.Domain.Enums;
+using ThesisManagement.Domain.ValueObjects;
+
+namespace ThesisManagement.UnitTests;
+
+public sealed class DomainTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static DateTimeOffset Day(int day) => Start.AddDays(day);
+    private static Milestone[] Dates() => Enum.GetValues<MilestoneType>()
+        .Select(type => new Milestone(type, Day((int)type))).ToArray();
+
+    private readonly Admin _admin = new("admin", "Admin");
+    private readonly Department _department = new("IT");
+    private readonly ThesisRound _round = new("Round", Dates());
+    private readonly StudentRound _student;
+    private readonly Lecturer _supervisor;
+    private readonly Lecturer _reviewer;
+    private readonly Lecturer _secretary;
+    private readonly Lecturer _member;
+    private readonly SupervisionQuota _quota;
+    private readonly FileRef _pdf = new("file.PDF", "application/pdf", 100 * 1024 * 1024, "key");
+    private readonly ScoreWeights _weights = new(0.2m, 0.3m, 0.5m);
+
+    public DomainTests()
+    {
+        _student = new StudentRound(_admin.CreateStudent("s", "Student", "01"), _round, 8);
+        Lecturer Create(string name) => _admin.CreateLecturer(name, name, _department);
+        _supervisor = Create("supervisor");
+        _reviewer = Create("reviewer");
+        _secretary = Create("secretary");
+        _member = Create("member");
+        _quota = new SupervisionQuota(_round, _supervisor, 1);
+    }
+
+    private Thesis Approve() => _student.Register(_quota, Start).Approve(Start);
+
+    private Thesis WithComments()
+    {
+        var thesis = Approve();
+        foreach (var stage in thesis.Progress)
+        {
+            stage.CommentOnProgress("Missing report", Day(3));
+            stage.PublishComment(Day(3));
+        }
+        return thesis;
+    }
+
+    private Thesis Reviewed(bool publish = true)
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, Day(4));
+        thesis.ConfirmEligibility(Day(4));
+        var review = thesis.AssignReviewer(_reviewer, Day(4));
+        review.Evaluate("Ready", Day(4));
+        if (publish) review.Publish(Day(4));
+        return thesis;
+    }
+
+    private Committee Panel(Lecturer? chair = null, int hour = 1) =>
+        new(_round, Day(4).AddHours(hour), Day(4).AddHours(hour + 2),
+        [
+            new(chair ?? _reviewer, CommitteeRole.Chair),
+            new(_secretary, CommitteeRole.Secretary),
+            new(_member, CommitteeRole.Member)
+        ]);
+
+    private Result Graded(bool complete = true)
+    {
+        var thesis = Reviewed();
+        thesis.Schedule(Panel(), Day(4));
+        var result = thesis.Result;
+        var now = Day(4).AddHours(2);
+        result.Record(new SupervisorScore(_supervisor, 9), now);
+        result.Record(new ReviewerScore(_reviewer, 7), now);
+        result.Record(new DefenseScoreSheet(_reviewer, 6), now);
+        result.Record(new DefenseScoreSheet(_secretary, 8), now);
+        if (complete) result.Record(new DefenseScoreSheet(_member, 10), now);
+        return result;
+    }
+
+    [Fact]
+    public void DefaultLimitAcceptsEight()
+    {
+        Assert.True(_student.IsEligible);
+        Assert.Equal(RequestStatus.Pending, _student.Register(_quota, Day(1)).Status);
+    }
+
+    [Fact]
+    public void ExcessCreditsBlockRegistration()
+    {
+        var student = new StudentRound(_student.Student, _round, 9);
+        Assert.Throws<InvalidOperationException>(() => student.Register(_quota, Start));
+    }
+
+    [Fact]
+    public void CustomCreditLimitApplies()
+    {
+        var round = new ThesisRound("Custom", Dates(), 7);
+        Assert.False(new StudentRound(_student.Student, round, 8).IsEligible);
+    }
+
+    [Fact]
+    public void RegistrationOutsideWindowRejected()
+    {
+        Assert.Throws<InvalidOperationException>(() => _student.Register(_quota, Start.AddTicks(-1)));
+        Assert.Throws<InvalidOperationException>(() => _student.Register(_quota, Day(1).AddTicks(1)));
+    }
+
+    [Fact]
+    public void PendingRequestBlocksAnother()
+    {
+        _student.Register(_quota, Start);
+        Assert.Throws<InvalidOperationException>(() => _student.Register(new SupervisionQuota(_round, _reviewer, 2), Start));
+    }
+
+    [Fact]
+    public void BlankReasonLeavesPending()
+    {
+        var request = _student.Register(_quota, Start);
+        Assert.Throws<ArgumentException>(() => request.Reject(" ", Start));
+        Assert.Equal(RequestStatus.Pending, request.Status);
+    }
+
+    [Fact]
+    public void RejectedStudentCanRetry()
+    {
+        var request = _student.Register(_quota, Start);
+        request.Reject("Full", Start);
+        Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
+        Assert.NotSame(request, _student.Register(_quota, Start));
+        Assert.Equal("Full", _student.Requests[0].RejectionReason);
+    }
+
+    [Fact]
+    public void ApprovalCreatesSingleThesis()
+    {
+        var thesis = Approve();
+        Assert.Same(thesis, _student.Thesis);
+        Assert.Same(_supervisor, thesis.Supervisor);
+        Assert.Equal(2, thesis.Progress.Count);
+        Assert.Empty(thesis.Chat.Read(_supervisor));
+        Assert.Throws<InvalidOperationException>(() => _student.Register(_quota, Start));
+        Assert.Throws<InvalidOperationException>(() => _student.LatestRequest!.Approve(Start));
+    }
+
+    [Fact]
+    public void FullQuotaPreservesPendingRequest()
+    {
+        Approve();
+        var second = new StudentRound(_admin.CreateStudent("s2", "Second", "02"), _round, 0);
+        var request = second.Register(_quota, Start);
+        Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
+        Assert.Equal(1, _quota.Accepted);
+        Assert.Null(second.Thesis);
+        Assert.Equal(RequestStatus.Pending, request.Status);
+    }
+
+    [Fact]
+    public void ChatExcludesOutsiders()
+    {
+        var chat = Approve().Chat;
+        Assert.Throws<UnauthorizedAccessException>(() => chat.Read(_admin));
+        Assert.Throws<UnauthorizedAccessException>(() => chat.Send(_reviewer, "Hi", Start));
+    }
+
+    [Fact]
+    public void ClosedChatRetainsMessages()
+    {
+        var chat = Approve().Chat;
+        chat.Send(_student.Student, "Hello", Start);
+        Assert.Throws<InvalidOperationException>(() => chat.Send(_supervisor, "Late", Day(5)));
+        Assert.Equal("Hello", Assert.Single(chat.Read(_supervisor)).Body);
+    }
+
+    [Fact]
+    public void LateProgressRejected()
+    {
+        var stage = Approve().Progress[0];
+        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, Day(2).AddTicks(1)));
+    }
+
+    [Fact]
+    public void LatestProgressIsOfficial()
+    {
+        var stage = Approve().Progress[0];
+        stage.Submit(_pdf, Day(1));
+        stage.Submit(_pdf, Day(2));
+        Assert.Equal(2, stage.Versions.Count);
+        Assert.Equal(Day(2), stage.Official!.SubmittedAt);
+    }
+
+    [Fact]
+    public void PublishedCommentLocksSubmissionAndText()
+    {
+        var stage = Approve().Progress[0];
+        stage.CommentOnProgress("Draft", Day(1));
+        stage.CommentOnProgress("Ready", Day(1));
+        stage.PublishComment(Day(1));
+        Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Changed", Day(2)));
+        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, Day(2)));
+        Assert.Equal("Ready", stage.Comment!.Content);
+    }
+
+    [Fact]
+    public void OnePublishedCommentIsInsufficient()
+    {
+        var thesis = Approve();
+        thesis.Progress[0].CommentOnProgress("Done", Day(2));
+        thesis.Progress[0].PublishComment(Day(2));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", _pdf, Day(4)));
+    }
+
+    [Fact]
+    public void MissingProgressStillAllowsEvaluation()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("First", _pdf, Day(3));
+        thesis.SubmitFinal("Second", _pdf, Day(4));
+        Submission report = Assert.IsType<FinalReport>(thesis.OfficialReport);
+        Assert.Equal(MilestoneType.FinalReport, report.Stage);
+        Assert.Equal("Second", thesis.OfficialReport!.Title);
+    }
+
+    [Fact]
+    public void InvalidReplacementPreservesOfficialReport()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Original", _pdf, Day(3));
+        var large = new FileRef("file.pdf", "application/pdf", _pdf.SizeBytes + 1, "large");
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("New", large, Day(4)));
+        Assert.Equal("Original", thesis.OfficialReport!.Title);
+    }
+
+    [Fact]
+    public void FinalRequiresTitleAndPdf()
+    {
+        var thesis = WithComments();
+        Assert.Throws<ArgumentException>(() => thesis.SubmitFinal(" ", _pdf, Day(4)));
+        var fake = new FileRef("file.pdf", "text/plain", 1, "fake");
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", fake, Day(4)));
+    }
+
+    [Fact]
+    public void LateFinalRejected()
+    {
+        var thesis = WithComments();
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", _pdf, Day(4).AddTicks(1)));
+    }
+
+    [Fact]
+    public void EligibilityRequiredForReview()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, Day(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_reviewer, Day(4)));
+    }
+
+    [Fact]
+    public void SupervisorCannotReview()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, Day(4));
+        thesis.ConfirmEligibility(Day(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_supervisor, Day(4)));
+    }
+
+    [Fact]
+    public void DraftReviewBlocksScheduling()
+    {
+        var thesis = Reviewed(false);
+        Assert.Throws<InvalidOperationException>(() => thesis.Schedule(Panel(), Day(4)));
+    }
+
+    [Fact]
+    public void SupervisorCannotSitOnPanel()
+    {
+        var thesis = Reviewed();
+        Assert.Throws<InvalidOperationException>(() => thesis.Schedule(Panel(_supervisor), Day(4)));
+    }
+
+    [Fact]
+    public void DuplicateMemberRejected()
+    {
+        Assert.Throws<InvalidOperationException>(() => Panel(_member));
+    }
+
+    [Fact]
+    public void IncompletePanelRejected()
+    {
+        Assert.Throws<InvalidOperationException>(() => new Committee(_round, Day(4), Day(5), Panel().Members.Take(2)));
+    }
+
+    [Fact]
+    public void OverlappingPanelsConflictButAdjacentDoNot()
+    {
+        Assert.True(Panel().ConflictsWith(Panel(hour: 2)));
+        Assert.False(Panel().ConflictsWith(Panel(hour: 3)));
+    }
+
+    [Fact]
+    public void ScoresValidatedBeforeRounding()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SupervisorScore(_supervisor, -0.01m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReviewerScore(_reviewer, 10.01m));
+        Assert.Equal(8.6m, new SupervisorScore(_supervisor, 8.55m).Value);
+    }
+
+    [Fact]
+    public void ReplaceableReportCannotBeGraded()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Draft", _pdf, Day(3));
+        Assert.Throws<InvalidOperationException>(() =>
+            thesis.Result.Record(new SupervisorScore(_supervisor, 8), Day(3)));
+    }
+
+    [Fact]
+    public void OutsiderCannotSupplyThirdDefenseScore()
+    {
+        var result = Graded(false);
+        Assert.Throws<InvalidOperationException>(() =>
+            result.Record(new DefenseScoreSheet(_supervisor, 10), Day(4).AddHours(2)));
+    }
+
+    [Fact]
+    public void TwoSheetsCannotPublish()
+    {
+        var result = Graded(false);
+        Assert.Throws<InvalidOperationException>(() => result.Record(new DefenseScoreSheet(_reviewer, 9), Day(4).AddHours(3)));
+        Assert.Throws<InvalidOperationException>(() => result.Publish(_admin, _weights, Day(4).AddHours(3)));
+    }
+
+    [Fact]
+    public void CompleteScoresHiddenUntilPublication()
+    {
+        var result = Graded();
+        Assert.Throws<InvalidOperationException>(() => result.ReadPublished());
+    }
+
+    [Fact]
+    public void ReviewerCanAlsoGradeDefense()
+    {
+        var result = Graded();
+        result.Publish(_admin, _weights, Day(4).AddHours(3));
+        Assert.Equal(new PublishedGrades(9, 7, 8, 7.9m), result.ReadPublished());
+    }
+
+    [Fact]
+    public void CorrectionRequiresAudit()
+    {
+        var result = Graded();
+        var now = Day(4).AddHours(3);
+        result.Publish(_admin, _weights, now);
+        Assert.Throws<InvalidOperationException>(() => result.Record(new SupervisorScore(_supervisor, 10), now));
+        Assert.Throws<ArgumentException>(() => result.Correct(_admin, ScoreType.Supervisor, _supervisor.Id, 10, " ", now));
+        Assert.Equal(9m, result.ReadPublished().Supervisor);
+        result.Correct(_admin, ScoreType.Supervisor, _supervisor.Id, 10, "Correction", now);
+        Assert.Equal(9m, Assert.Single(result.History(_admin)).PreviousValue);
+        Assert.Equal(8.1m, result.ReadPublished().Total);
+    }
+
+    [Fact]
+    public void RoundEndLocksCorrections()
+    {
+        var result = Graded();
+        result.Publish(_admin, _weights, Day(4).AddHours(3));
+        Assert.Throws<InvalidOperationException>(() => result.Correct(_admin, ScoreType.Reviewer, _reviewer.Id, 10, "Correction", Day(5)));
+        Assert.Empty(result.History(_admin));
+    }
+
+    [Fact]
+    public void RoundEndLocksPendingDecisionsAndComments()
+    {
+        var request = _student.Register(_quota, Start);
+        Assert.Throws<InvalidOperationException>(() => request.Reject("Late", Day(5)));
+        var thesis = request.Approve(Start);
+        Assert.Throws<InvalidOperationException>(() => thesis.Progress[0].CommentOnProgress("Late", Day(5)));
+    }
+
+    [Fact]
+    public void WrongRoundCannotConsumeQuota()
+    {
+        var other = new ThesisRound("Other", Dates());
+        var quota = new SupervisionQuota(other, _supervisor, 1);
+        Assert.Throws<InvalidOperationException>(() => _student.Register(quota, Start));
+        Assert.Empty(_student.Requests);
+    }
+
+    [Fact]
+    public void ZeroQuotaCannotApprove()
+    {
+        var request = _student.Register(new SupervisionQuota(_round, _supervisor, 0), Start);
+        Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
+        Assert.Null(request.DecidedAt);
+    }
+
+    [Fact]
+    public void DisabledLecturerCannotDecide()
+    {
+        var request = _student.Register(_quota, Start);
+        _supervisor.Disable();
+        Assert.Throws<InvalidOperationException>(() => request.Reject("No", Start));
+        Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
+        Assert.Equal(RequestStatus.Pending, request.Status);
+    }
+
+    [Fact]
+    public void RetryCannotPredateRejection()
+    {
+        _student.Register(_quota, Start).Reject("No", Day(1));
+        Assert.Throws<InvalidOperationException>(() => _student.Register(_quota, Start));
+        Assert.Equal(2, _student.Register(_quota, Day(1)).Sequence);
+    }
+
+    [Fact]
+    public void ApprovalSetsEarliestActivityTime()
+    {
+        var thesis = _student.Register(_quota, Start).Approve(Day(1));
+        Assert.Throws<InvalidOperationException>(() => thesis.Chat.Send(_supervisor, "Early", Start));
+        Assert.Throws<InvalidOperationException>(() => thesis.Progress[0].Submit(_pdf, Start));
+        Assert.Empty(thesis.Chat.Read(_supervisor));
+    }
+
+    [Fact]
+    public void ChatSnapshotDoesNotLeakFutureMessages()
+    {
+        var chat = Approve().Chat;
+        var snapshot = chat.Read(_supervisor);
+        _supervisor.Disable();
+        chat.Send(_student.Student, "Private", Start);
+        Assert.Empty(snapshot);
+        Assert.Throws<InvalidOperationException>(() => chat.Read(_supervisor));
+    }
+
+    [Fact]
+    public void SameInstantSubmissionsHaveDistinctVersions()
+    {
+        var stage = Approve().Progress[0];
+        stage.Submit(_pdf, Day(2));
+        stage.Submit(new FileRef("v2.pdf", "application/pdf", 1, "v2"), Day(2));
+        Assert.Equal(2, stage.Official!.Version);
+        Assert.Equal("v2", stage.Official.File.StorageKey);
+    }
+
+    [Fact]
+    public void CommentPublicationCannotPredateDraft()
+    {
+        var stage = Approve().Progress[0];
+        stage.CommentOnProgress("Review", Day(2));
+        Assert.Throws<InvalidOperationException>(() => stage.PublishComment(Day(1)));
+        Assert.False(stage.IsPublished);
+    }
+
+    [Fact]
+    public void FinalCannotPredatePublishedComments()
+    {
+        var thesis = WithComments();
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Early", _pdf, Day(2)));
+        Assert.Empty(thesis.Reports);
+    }
+
+    [Fact]
+    public void CustomPdfLimitAndExtensionAreEnforced()
+    {
+        var round = new ThesisRound("Small", Dates(), maxPdfBytes: 2);
+        var enrollment = new StudentRound(_student.Student, round, 0);
+        var thesis = enrollment.Register(new SupervisionQuota(round, _supervisor, 1), Start).Approve(Start);
+        foreach (var stage in thesis.Progress)
+        {
+            stage.CommentOnProgress("OK", Day(3));
+            stage.PublishComment(Day(3));
+        }
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Large", _pdf, Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Wrong", new FileRef("a.txt", "application/pdf", 2, "a"), Day(4)));
+        thesis.SubmitFinal("OK", new FileRef("a.pdf", "application/pdf", 2, "b"), Day(4));
+        Assert.Single(thesis.Reports);
+    }
+
+    [Fact]
+    public void ReviewLockedAfterPublication()
+    {
+        var review = Reviewed().Review!;
+        Assert.Throws<InvalidOperationException>(() => review.Evaluate("Replacement", Day(4)));
+        Assert.Throws<InvalidOperationException>(() => review.Publish(Day(4)));
+        Assert.Equal("Ready", review.Evaluation!.Content);
+    }
+
+    [Fact]
+    public void DuplicateRolesWithDistinctLecturersRejected()
+    {
+        var members = new CommitteeMember[]
+        {
+            new(_reviewer, CommitteeRole.Chair),
+            new(_secretary, CommitteeRole.Secretary),
+            new(_member, CommitteeRole.Secretary)
+        };
+        Assert.Throws<InvalidOperationException>(() => new Committee(_round, Day(4), Day(5), members));
+    }
+
+    [Fact]
+    public void DisabledPanelMemberBlocksScheduling()
+    {
+        var thesis = Reviewed();
+        var committee = Panel();
+        _member.Disable();
+        Assert.Throws<InvalidOperationException>(() => thesis.Schedule(committee, Day(4)));
+        Assert.Null(thesis.Committee);
+    }
+
+    [Fact]
+    public void DefenseScoreRequiresStartedSession()
+    {
+        var thesis = Reviewed();
+        var panel = Panel();
+        thesis.Schedule(panel, Day(4));
+        var sheet = new DefenseScoreSheet(_member, 0);
+        Assert.Throws<InvalidOperationException>(() => thesis.Result.Record(sheet, panel.Start.AddTicks(-1)));
+        Assert.Null(sheet.ResultId);
+        thesis.Result.Record(sheet, panel.Start);
+        Assert.Equal(thesis.Result.Id, sheet.ResultId);
+    }
+
+    [Fact]
+    public void WrongExaminerCannotGrade()
+    {
+        var result = Reviewed().Result;
+        Assert.Throws<InvalidOperationException>(() => result.Record(new SupervisorScore(_reviewer, 7), Day(4)));
+        Assert.Throws<InvalidOperationException>(() => result.Record(new ReviewerScore(_supervisor, 8), Day(4)));
+    }
+
+    [Fact]
+    public void PublicationCannotPredateLastScore()
+    {
+        var result = Graded();
+        Assert.Throws<InvalidOperationException>(() => result.Publish(_admin, _weights, Day(4).AddHours(1)));
+        Assert.False(result.IsPublished);
+    }
+
+    [Fact]
+    public void RepublishingCannotReplaceWeights()
+    {
+        var result = Graded();
+        var now = Day(4).AddHours(3);
+        result.Publish(_admin, _weights, now);
+        Assert.Throws<InvalidOperationException>(() => result.Publish(_admin, new ScoreWeights(1, 0, 0), now));
+        Assert.Equal(7.9m, result.ReadPublished().Total);
+    }
+
+    [Fact]
+    public void InvalidCorrectionsLeaveResultAndHistoryIntact()
+    {
+        var result = Graded();
+        var now = Day(4).AddHours(3);
+        result.Publish(_admin, _weights, now);
+        Assert.Throws<InvalidOperationException>(() => result.Correct(_admin, ScoreType.Supervisor, _supervisor.Id, 10, "Late", now.AddTicks(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            result.Correct(_admin, ScoreType.Supervisor, _supervisor.Id, 11, "Error", now));
+        Assert.Empty(result.History(_admin));
+        Assert.Equal(9m, result.ReadPublished().Supervisor);
+    }
+
+    [Fact]
+    public void DefenseCorrectionRecalculatesRoundedMeanAndTotal()
+    {
+        var result = Graded();
+        var now = Day(4).AddHours(3);
+        result.Publish(_admin, _weights, now);
+        result.Correct(_admin, ScoreType.Defense, _member.Id, 9, "Review", now);
+        Assert.Equal(new PublishedGrades(9, 7, 7.7m, 7.8m), result.ReadPublished());
+        var log = Assert.Single(result.History(_admin));
+        Assert.Equal(_member.Id, log.ExaminerId);
+        Assert.Equal(10m, log.PreviousValue);
+        Assert.Equal(9m, log.NewValue);
+    }
+
+    [Fact]
+    public void DisabledParticipantCannotModifyProgress()
+    {
+        var stage = Approve().Progress[0];
+        _student.Student.Disable();
+        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, Day(1)));
+        _supervisor.Disable();
+        Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Draft", Day(1)));
+        Assert.Null(stage.Comment);
+        Assert.Empty(stage.Versions);
+    }
+}
