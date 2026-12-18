@@ -39,5 +39,17 @@ public sealed class IdentityAccountTests
         Assert.True(await manager.CheckPasswordAsync(saved, input));
         Assert.Single(await db.Users.ToListAsync());
         Assert.IsType<Student>(await db.DomainUsers.FindAsync(saved.Id));
+        var verifier = scope.ServiceProvider.GetRequiredService<IAccountVerifier>();
+        var verified = await verifier.VerifyAsync("S@campus.test", input, default);
+        Assert.Equal(student.Id, verified?.DomainUser.Id);
+        Assert.Null(await verifier.VerifyAsync("s@campus.test", Guid.NewGuid().ToString(), default));
+        Assert.Equal(1, saved.AccessFailedCount);
+        Assert.NotNull(await verifier.VerifyAsync("s@campus.test", input, default));
+        Assert.Equal(0, saved.AccessFailedCount);
+        for (var i = 0; i < 3; i++)
+            Assert.Null(await verifier.VerifyAsync("s@campus.test", Guid.NewGuid().ToString(), default));
+        Assert.True(await manager.IsLockedOutAsync(saved));
+        Assert.Null(await verifier.VerifyAsync("s@campus.test", input, default));
+        Assert.Null(await verifier.FindActiveAsync(student.Id, default));
     }
 }

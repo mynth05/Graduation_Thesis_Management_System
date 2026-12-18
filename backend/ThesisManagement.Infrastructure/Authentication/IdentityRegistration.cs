@@ -13,6 +13,7 @@ public static class IdentityRegistration
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(failedAttempts);
         if (lockoutDuration <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(lockoutDuration));
         services.AddSingleton(emailPolicy);
+        services.AddScoped<IAccountVerifier, IdentityAccountVerifier>();
         services.AddIdentityCore<IdentityAccount>(options =>
         {
             options.User.RequireUniqueEmail = true;
