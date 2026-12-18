@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
+using ThesisManagement.Domain.ValueObjects;
 using ThesisManagement.Infrastructure.Persistence;
 
 namespace ThesisManagement.IntegrationTests;
@@ -80,6 +81,51 @@ public sealed class RoundRepositoryTests
         Assert.Equal(Now.AddHours(44), round.Date(MilestoneType.FirstProgress));
         Assert.True(round.IsRegistrationOpen(Now));
         Assert.Equal(5, await read.RoundChanges.CountAsync());
+    }
+
+    [MySqlFact]
+    public async Task ApprovedRegistrationPreservesChatReportsAndOfficialVersions()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var id = await CreateRoundAsync(database);
+        var file = new FileRef("tiến-độ.pdf", "application/pdf", 4096, "reports/version-1");
+        await using (var db = database.CreateContext())
+        {
+            var repository = new ThesisRoundRepository(db);
+            var round = (await repository.FindAsync(id, default))!;
+            var enrollment = round.Enrollments.Single();
+            enrollment.UpdateCredits(0, Now);
+            round.Open(Now);
+            var thesis = enrollment.Register(round.Quotas.Single(), Now, "Đăng ký").Approve(Now);
+            thesis.Chat.Send(enrollment.Student, "Chào thầy", Now);
+            foreach (var stage in thesis.Progress)
+            {
+                stage.Submit(file, Now);
+                stage.Submit(new FileRef("v2.pdf", "application/pdf", 30, "reports/version-2"), Now);
+                stage.CommentOnProgress("Đã nhận", Now);
+                stage.PublishComment(Now);
+            }
+            thesis.SubmitFinal("Đồ án", file, Now);
+            await repository.SaveAsync(round, new RoundChange(id, _admin.Id, RoundAction.Opened, Now, "Opened"), default);
+        }
+
+        await using var read = database.CreateContext();
+        var saved = await read.Set<Thesis>().AsSplitQuery().Include(x => x.Student).Include(x => x.Supervisor)
+            .Include(x => x.Round).Include(x => x.Reports).Include("_chats._messages")
+            .Include("Progress._comment").Include(x => x.Progress).ThenInclude(s => s.Versions).SingleAsync();
+        Assert.Equal("Chào thầy", Assert.Single(saved.Chat.Read(saved.Supervisor)).Body);
+        Assert.Equal(ThesisStatus.FinalSubmitted, saved.Status);
+        Assert.Equal("Đồ án", saved.OfficialReport!.Title);
+        Assert.Equal(file, saved.OfficialReport.File);
+        Assert.Equal(2, saved.Progress.Count);
+        Assert.All(saved.Progress, stage =>
+        {
+            Assert.Equal(2, stage.Official!.Version);
+            Assert.Equal("reports/version-2", stage.Official.File.StorageKey);
+            Assert.Equal("Đã nhận", stage.ReadComment(saved.Student)!.Content);
+        });
+        Assert.Equal(RequestStatus.Approved, (await read.Set<SupervisionRequest>().SingleAsync()).Status);
+        Assert.Equal(1, (await read.Quotas.SingleAsync()).Accepted);
     }
 
     [MySqlFact]

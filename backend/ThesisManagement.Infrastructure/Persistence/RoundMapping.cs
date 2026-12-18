@@ -41,8 +41,9 @@ internal sealed class RoundMapping : IEntityTypeConfiguration<ThesisRound>, IEnt
         b.HasOne(x => x.Student).WithMany().HasForeignKey("StudentId").IsRequired().OnDelete(DeleteBehavior.Restrict);
         b.HasIndex("RoundId", "StudentId").IsUnique();
         b.Ignore(x => x.LatestRequest);
-        b.Ignore(x => x.Requests);
-        b.Ignore(x => x.Thesis);
+        b.HasMany(x => x.Requests).WithOne(x => x.Enrollment).HasForeignKey("EnrollmentId").IsRequired();
+        b.Navigation(x => x.Requests).HasField("_requests").UsePropertyAccessMode(PropertyAccessMode.Field);
+        b.HasOne(x => x.Thesis).WithOne().HasForeignKey<Thesis>("EnrollmentId").IsRequired();
     }
 
     public void Configure(EntityTypeBuilder<SupervisionQuota> b)

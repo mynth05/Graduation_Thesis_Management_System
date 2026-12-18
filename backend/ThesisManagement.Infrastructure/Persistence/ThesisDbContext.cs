@@ -23,6 +23,8 @@ public sealed class ThesisDbContext(DbContextOptions<ThesisDbContext> options) :
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.ApplyConfigurationsFromAssembly(typeof(ThesisDbContext).Assembly);
+        model.Entity<FinalReport>().HasIndex("ThesisId", nameof(Submission.Version)).IsUnique();
+        model.Entity<ProgressComment>().ToTable("ProgressComments").Property(x => x.Id).ValueGeneratedNever();
     }
 
     private sealed class UtcConverter() : ValueConverter<DateTimeOffset, DateTime>(
