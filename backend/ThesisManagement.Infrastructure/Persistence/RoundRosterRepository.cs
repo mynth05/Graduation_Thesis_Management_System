@@ -14,7 +14,7 @@ public sealed class RoundRosterRepository(ThesisDbContext db, ICurrentUser curre
 
         var ids = db.Roster.Where(x => x.AdminId == admin.Id && x.AcademicYear == academicYear)
             .Select(x => x.UserId);
-        var accounts = await db.Users.Where(x => ids.Contains(x.Id) && x.Status == AccountStatus.Active)
+        var accounts = await db.DomainUsers.Where(x => ids.Contains(x.Id) && x.Status == AccountStatus.Active)
             .Include(x => ((Lecturer)x).Department)
             .ToListAsync(cancellationToken);
         return new RoundRoster(accounts.OfType<Student>().ToArray(), accounts.OfType<Lecturer>().ToArray());

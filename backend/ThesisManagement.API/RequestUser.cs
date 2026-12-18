@@ -16,7 +16,7 @@ internal sealed class RequestUser(IHttpContextAccessor accessor, ThesisDbContext
                 !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id))
                 throw new UnauthorizedAccessException();
 
-            return db.Users.Find(id) ?? throw new UnauthorizedAccessException();
+            return db.DomainUsers.Find(id) ?? throw new UnauthorizedAccessException();
         }
     }
 }
