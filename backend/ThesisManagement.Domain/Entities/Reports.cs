@@ -6,7 +6,9 @@ public class Submission : Entity
 
     internal Submission(FileRef file, DateTimeOffset submittedAt, MilestoneType stage, int version)
     {
-        File = file ?? throw new ArgumentNullException(nameof(file));
+        ArgumentNullException.ThrowIfNull(file);
+        // Mỗi phiên bản giữ bản sao thông tin tệp riêng, kể cả khi cùng tham chiếu tệp lưu trữ.
+        File = file with { };
         SubmittedAt = submittedAt;
         Version = version;
         Stage = stage;
