@@ -22,7 +22,7 @@ public sealed class StudentRound : Entity
     public SupervisionRequest? LatestRequest => _requests.MaxBy(r => r.Sequence);
     public Thesis? Thesis { get; private set; }
 
-    public SupervisionRequest Register(SupervisionQuota quota, DateTimeOffset now)
+    public SupervisionRequest Register(SupervisionQuota quota, DateTimeOffset now, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(quota);
         Student.RequireActive();
@@ -32,7 +32,8 @@ public sealed class StudentRound : Entity
                now <= Round.Date(MilestoneType.RegistrationEnd), "Registration closed.");
         Ensure(Thesis is null && LatestRequest?.Status != RequestStatus.Pending, "Already registered.");
         Ensure(LatestRequest is null || now >= LatestRequest.DecidedAt, "Backdated request.");
-        var request = new SupervisionRequest(this, quota, now, (LatestRequest?.Sequence ?? 0) + 1);
+        quota.RequireRoom();
+        var request = new SupervisionRequest(this, quota, now, (LatestRequest?.Sequence ?? 0) + 1, message);
         _requests.Add(request);
         return request;
     }
@@ -62,9 +63,13 @@ public sealed class SupervisionQuota : Entity
     public int Capacity { get; private set; }
     public int Accepted { get; private set; }
 
+    public bool HasRoom => Accepted < Capacity;
+
+    internal void RequireRoom() => Ensure(HasRoom, "Quota exhausted.");
+
     internal void Reserve()
     {
-        Ensure(Accepted < Capacity, "Quota exhausted.");
+        RequireRoom();
         Accepted++;
     }
 }
@@ -73,18 +78,21 @@ public sealed class SupervisionRequest : Entity
 {
     private SupervisionRequest() { }
 
-    internal SupervisionRequest(StudentRound enrollment, SupervisionQuota quota, DateTimeOffset createdAt, int sequence)
+    internal SupervisionRequest(StudentRound enrollment, SupervisionQuota quota, DateTimeOffset createdAt,
+        int sequence, string? message)
     {
         Enrollment = enrollment;
         Quota = quota;
         CreatedAt = createdAt;
         Sequence = sequence;
+        Message = string.IsNullOrWhiteSpace(message) ? null : message.Trim();
     }
 
     public StudentRound Enrollment { get; private set; } = null!;
     public SupervisionQuota Quota { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public int Sequence { get; private set; }
+    public string? Message { get; private set; }
     public DateTimeOffset? DecidedAt { get; private set; }
     public RequestStatus Status { get; private set; }
     public string? RejectionReason { get; private set; }

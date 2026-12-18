@@ -146,15 +146,32 @@ public sealed class DomainTests
     }
 
     [Fact]
-    public void FullQuotaPreservesPendingRequest()
+    public void ApprovalRechecksLastPlaceWithoutLosingPendingRequest()
     {
-        Approve();
+        var first = _student.Register(_quota, Start, " Research proposal ");
         var second = new StudentRound(_admin.CreateStudent("s2", "Second", "02"), _round, 0);
         var request = second.Register(_quota, Start);
+        Assert.Equal("Research proposal", first.Message);
+        Assert.Equal(0, _quota.Accepted);
+        first.Approve(Start);
         Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
         Assert.Equal(1, _quota.Accepted);
         Assert.Null(second.Thesis);
+        Assert.Null(request.DecidedAt);
         Assert.Equal(RequestStatus.Pending, request.Status);
+    }
+
+    [Fact]
+    public void FullQuotaRejectsRegistrationWithoutBlockingOtherLecturers()
+    {
+        Approve();
+        var second = new StudentRound(_admin.CreateStudent("s2", "Second", "02"), _round, 0);
+        Assert.False(_quota.HasRoom);
+        Assert.Throws<InvalidOperationException>(() => second.Register(_quota, Start));
+        Assert.Empty(second.Requests);
+        Assert.Equal(1, _quota.Accepted);
+        var alternate = new SupervisionQuota(_round, _reviewer, 1);
+        Assert.Equal(RequestStatus.Pending, second.Register(alternate, Start).Status);
     }
 
     [Fact]
@@ -389,11 +406,12 @@ public sealed class DomainTests
     }
 
     [Fact]
-    public void ZeroQuotaCannotApprove()
+    public void ZeroQuotaBlocksRegistration()
     {
-        var request = _student.Register(new SupervisionQuota(_round, _supervisor, 0), Start);
-        Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
-        Assert.Null(request.DecidedAt);
+        var quota = new SupervisionQuota(_round, _supervisor, 0);
+        Assert.Throws<InvalidOperationException>(() => _student.Register(quota, Start));
+        Assert.Empty(_student.Requests);
+        Assert.Equal(0, quota.Accepted);
     }
 
     [Fact]
