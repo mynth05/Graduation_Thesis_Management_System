@@ -18,6 +18,7 @@ internal sealed class MySqlDatabase : IAsyncDisposable
     private readonly string _name = $"gtms_test_{Guid.NewGuid():N}";
     private readonly MySqlConnection _server;
     private readonly DbContextOptions<ThesisDbContext> _options;
+    internal string ConnectionString { get; }
     private bool _created;
 
     private MySqlDatabase()
@@ -28,7 +29,8 @@ internal sealed class MySqlDatabase : IAsyncDisposable
         connection.Pooling = false;
         _server = new MySqlConnection(connection.ConnectionString);
         connection.Database = _name;
-        _options = new DbContextOptionsBuilder<ThesisDbContext>().UseMySQL(connection.ConnectionString).Options;
+        ConnectionString = connection.ConnectionString;
+        _options = new DbContextOptionsBuilder<ThesisDbContext>().UseMySQL(ConnectionString).Options;
     }
 
     public ThesisDbContext CreateContext() => new(_options);

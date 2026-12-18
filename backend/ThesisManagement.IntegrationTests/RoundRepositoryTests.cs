@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
@@ -126,6 +127,24 @@ public sealed class RoundRepositoryTests
         });
         Assert.Equal(RequestStatus.Approved, (await read.Set<SupervisionRequest>().SingleAsync()).Status);
         Assert.Equal(1, (await read.Quotas.SingleAsync()).Accepted);
+    }
+
+    [MySqlFact]
+    public async Task ScopedRepositoriesShareOneContextAndUseTheConfiguredDatabase()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var id = await CreateRoundAsync(database);
+        var services = new ServiceCollection();
+        services.AddSingleton<ICurrentUser>(new Actor(_admin));
+        services.AddThesisPersistence(database.ConnectionString);
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await using var scope = provider.CreateAsyncScope();
+        var roster = scope.ServiceProvider.GetRequiredService<IRoundRoster>();
+        var members = await roster.LoadAsync(Year, default);
+        var repo = scope.ServiceProvider.GetRequiredService<IThesisRoundRepository>();
+        var round = (await repo.FindAsync(id, default))!;
+        Assert.Same(Assert.Single(members.Students), Assert.Single(round.Enrollments).Student);
+        Assert.Same(Assert.Single(members.Lecturers), Assert.Single(round.Quotas).Lecturer);
     }
 
     [MySqlFact]

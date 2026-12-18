@@ -9,6 +9,7 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<ThesisDbCont
     {
         var connection = Environment.GetEnvironmentVariable("ConnectionStrings__Thesis")
             ?? throw new InvalidOperationException("Cần cấu hình ConnectionStrings__Thesis.");
-        return new ThesisDbContext(new DbContextOptionsBuilder<ThesisDbContext>().UseMySQL(connection).Options);
+        var validated = PersistenceRegistration.ValidateConnection(connection);
+        return new ThesisDbContext(new DbContextOptionsBuilder<ThesisDbContext>().UseMySQL(validated).Options);
     }
 }
