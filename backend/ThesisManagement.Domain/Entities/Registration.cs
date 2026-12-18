@@ -6,18 +6,32 @@ public sealed class StudentRound : Entity
 
     private readonly List<SupervisionRequest> _requests = [];
 
-    public StudentRound(Student student, ThesisRound round, int remainingCredits)
+    internal StudentRound(Student student, ThesisRound round, int? remainingCredits)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(remainingCredits);
         Student = student ?? throw new ArgumentNullException(nameof(student));
         Round = round ?? throw new ArgumentNullException(nameof(round));
-        RemainingCredits = remainingCredits;
+        SetCredits(remainingCredits);
     }
 
     public Student Student { get; private set; } = null!;
     public ThesisRound Round { get; private set; } = null!;
-    public int RemainingCredits { get; private set; }
-    public bool IsEligible => RemainingCredits <= Round.CreditLimit;
+    public int? RemainingCredits { get; private set; }
+    public EligibilityStatus Eligibility { get; private set; }
+    public bool IsEligible => Eligibility == EligibilityStatus.Eligible;
+
+    public void UpdateCredits(int remainingCredits, DateTimeOffset now)
+    {
+        Round.RequireEditable(now);
+        SetCredits(remainingCredits);
+    }
+
+    private void SetCredits(int? credits)
+    {
+        if (credits < 0) throw new ArgumentOutOfRangeException(nameof(credits));
+        RemainingCredits = credits;
+        Eligibility = credits is null ? EligibilityStatus.MissingCredits
+            : credits <= Round.CreditLimit ? EligibilityStatus.Eligible : EligibilityStatus.ExcessCredits;
+    }
     public IReadOnlyList<SupervisionRequest> Requests => _requests.OrderBy(r => r.Sequence).ToList().AsReadOnly();
     public SupervisionRequest? LatestRequest => _requests.MaxBy(r => r.Sequence);
     public Thesis? Thesis { get; private set; }
@@ -39,7 +53,7 @@ public sealed class StudentRound : Entity
 
     internal Thesis Assign(SupervisionRequest request, DateTimeOffset now)
     {
-        Ensure(request == LatestRequest && Thesis is null, "Invalid request.");
+        Ensure(request == LatestRequest && Thesis is null && IsEligible, "Invalid request or ineligible student.");
         request.Quota.Reserve();
         return Thesis = new Thesis(this, request.Quota.Lecturer, now);
     }
@@ -49,7 +63,7 @@ public sealed class SupervisionQuota : Entity
 {
     private SupervisionQuota() { }
 
-    public SupervisionQuota(ThesisRound round, Lecturer lecturer, int capacity)
+    internal SupervisionQuota(ThesisRound round, Lecturer lecturer, int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         Round = round ?? throw new ArgumentNullException(nameof(round));
@@ -63,6 +77,13 @@ public sealed class SupervisionQuota : Entity
     public int Accepted { get; private set; }
 
     public bool HasRoom => Accepted < Capacity;
+
+    internal void ChangeCapacity(int capacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(capacity);
+        Ensure(capacity >= Accepted, "Quota below accepted count.");
+        Capacity = capacity;
+    }
 
     internal void RequireRoom() => Ensure(HasRoom, "Quota exhausted.");
 

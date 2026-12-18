@@ -1,5 +1,7 @@
 # Domain quản lý đồ án tốt nghiệp
 
+Tài liệu dưới đây mô tả mốc PR #1. Xem [cập nhật UC19 và UC21](thesis-rounds.md) về năm học, mở đợt, quản lý hồ sơ và kiểm thử sau tích hợp.
+
 Đối chiếu 35 yêu cầu ban đầu với báo cáo OOP gốc (mục 1.5, 2.3, 3.3) và [phân công](Phân%20công%20công%20việc.md). Các tệp PDF cá nhân nằm ngoài Git.
 
 ## Cấu trúc và quan hệ

@@ -9,10 +9,11 @@ public sealed class ThesisRound : Entity
 {
     private ThesisRound() { }
 
-    public ThesisRound(string name, IEnumerable<Milestone> milestones, int creditLimit = 8,
+    public ThesisRound(string name, string academicYear, IEnumerable<Milestone> milestones, int creditLimit = 8,
         long maxPdfBytes = 100L * 1024 * 1024)
     {
         Name = Required(name);
+        AcademicYear = Required(academicYear);
         ArgumentOutOfRangeException.ThrowIfNegative(creditLimit);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPdfBytes);
         CreditLimit = creditLimit;
@@ -29,10 +30,57 @@ public sealed class ThesisRound : Entity
     }
 
     public string Name { get; private set; } = null!;
+    public string AcademicYear { get; private set; } = null!;
+    public DateTimeOffset? OpenedAt { get; private set; }
     public int CreditLimit { get; private set; }
     public long MaxPdfBytes { get; private set; }
     private readonly List<Milestone> _milestones = [];
     public IReadOnlyList<Milestone> Milestones => _milestones.OrderBy(m => m.Type).ToList().AsReadOnly();
+
+    private readonly List<StudentRound> _enrollments = [];
+    private readonly List<SupervisionQuota> _quotas = [];
+    public IReadOnlyList<StudentRound> Enrollments => _enrollments.AsReadOnly();
+    public IReadOnlyList<SupervisionQuota> Quotas => _quotas.AsReadOnly();
+
+    public RoundStatus StatusAt(DateTimeOffset now) => IsClosed(now) ? RoundStatus.Ended
+        : now >= OpenedAt ? RoundStatus.Open : RoundStatus.Draft;
+
+    public StudentRound Enroll(Student student, int? remainingCredits, DateTimeOffset now)
+    {
+        RequireEditable(now);
+        ArgumentNullException.ThrowIfNull(student);
+        Ensure(!_enrollments.Any(e => e.Student.Id == student.Id), "Student already enrolled.");
+        var enrollment = new StudentRound(student, this, remainingCredits);
+        _enrollments.Add(enrollment);
+        return enrollment;
+    }
+
+    public SupervisionQuota SetQuota(Lecturer lecturer, int capacity, DateTimeOffset now)
+    {
+        RequireEditable(now);
+        ArgumentNullException.ThrowIfNull(lecturer);
+        var existing = _quotas.SingleOrDefault(q => q.Lecturer.Id == lecturer.Id);
+        if (existing is not null)
+        {
+            existing.ChangeCapacity(capacity);
+            return existing;
+        }
+
+        var quota = new SupervisionQuota(this, lecturer, capacity);
+        _quotas.Add(quota);
+        return quota;
+    }
+
+    public void Open(DateTimeOffset now)
+    {
+        Ensure(OpenedAt is null && now < Date(MilestoneType.RegistrationEnd), "Cannot open round.");
+        Ensure(_enrollments.Any(e => e.RemainingCredits.HasValue), "Credit data required.");
+        Ensure(_quotas.Count > 0, "Supervision quotas required.");
+        OpenedAt = now;
+    }
+
+    internal void RequireEditable(DateTimeOffset now) =>
+        Ensure(!IsClosed(now) && (OpenedAt is null || now >= OpenedAt), "Round is read-only.");
 
     private static void ValidateOrder(IReadOnlyList<Milestone> dates)
     {
@@ -51,6 +99,7 @@ public sealed class ThesisRound : Entity
 
     public void Reschedule(MilestoneType type, DateTimeOffset newDate, DateTimeOffset now)
     {
+        RequireEditable(now);
         var current = GetMilestone(type);
         Ensure(!current.IsPassed(now) && newDate > now, "Only future milestones may be rescheduled.");
         var replacement = new Milestone(type, newDate);
@@ -60,9 +109,10 @@ public sealed class ThesisRound : Entity
     }
 
     public bool IsRegistrationOpen(DateTimeOffset now) =>
-        now >= Date(MilestoneType.RegistrationStart) && now < Date(MilestoneType.RegistrationEnd);
+        StatusAt(now) == RoundStatus.Open && now >= Date(MilestoneType.RegistrationStart)
+        && now < Date(MilestoneType.RegistrationEnd);
 
     public bool IsClosed(DateTimeOffset now) => now >= Date(MilestoneType.RoundEnd);
     internal void RequireOpen(DateTimeOffset now) =>
-        Ensure(now >= Date(MilestoneType.RegistrationStart) && !IsClosed(now), "Round not open.");
+        Ensure(now >= Date(MilestoneType.RegistrationStart) && StatusAt(now) == RoundStatus.Open, "Round not open.");
 }

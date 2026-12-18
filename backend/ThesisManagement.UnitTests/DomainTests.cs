@@ -27,7 +27,7 @@ public sealed class DomainTests
 
     private readonly Admin _admin = new("admin", "Admin");
     private readonly Department _department = new("IT");
-    private readonly ThesisRound _round = new("Round", Dates());
+    private readonly ThesisRound _round = new("Round", "2026-2027", Dates());
     private readonly StudentRound _student;
     private readonly Lecturer _supervisor;
     private readonly Lecturer _reviewer;
@@ -39,13 +39,14 @@ public sealed class DomainTests
 
     public DomainTests()
     {
-        _student = new StudentRound(_admin.CreateStudent("s", "Student", "01"), _round, 8);
+        _student = _round.Enroll(_admin.CreateStudent("s", "Student", "01"), 8, Start);
         Lecturer Create(string name) => _admin.CreateLecturer(name, name, _department);
         _supervisor = Create("supervisor");
         _reviewer = Create("reviewer");
         _secretary = Create("secretary");
         _member = Create("member");
-        _quota = new SupervisionQuota(_round, _supervisor, 1);
+        _quota = _round.SetQuota(_supervisor, 1, Start);
+        _round.Open(Start);
     }
 
     private Thesis Approve() => _student.Register(_quota, Start).Approve(Start);
@@ -104,15 +105,16 @@ public sealed class DomainTests
     [Fact]
     public void ExcessCreditsBlockRegistration()
     {
-        var student = new StudentRound(_student.Student, _round, 9);
+        var student = _student;
+        student.UpdateCredits(9, Start);
         Assert.Throws<InvalidOperationException>(() => student.Register(_quota, Start));
     }
 
     [Fact]
     public void CustomCreditLimitApplies()
     {
-        var round = new ThesisRound("Custom", Dates(), 7);
-        Assert.False(new StudentRound(_student.Student, round, 8).IsEligible);
+        var round = new ThesisRound("Custom", "2026-2027", Dates(), 7);
+        Assert.False(round.Enroll(_student.Student, 8, Start).IsEligible);
     }
 
     [Fact]
@@ -126,7 +128,7 @@ public sealed class DomainTests
     public void PendingRequestBlocksAnother()
     {
         _student.Register(_quota, Start);
-        Assert.Throws<InvalidOperationException>(() => _student.Register(new SupervisionQuota(_round, _reviewer, 2), Start));
+        Assert.Throws<InvalidOperationException>(() => _student.Register(_round.SetQuota(_reviewer, 2, Start), Start));
     }
 
     [Fact]
@@ -163,7 +165,7 @@ public sealed class DomainTests
     public void ApprovalRechecksLastPlaceWithoutLosingPendingRequest()
     {
         var first = _student.Register(_quota, Start, " Research proposal ");
-        var second = new StudentRound(_admin.CreateStudent("s2", "Second", "02"), _round, 0);
+        var second = _round.Enroll(_admin.CreateStudent("s2", "Second", "02"), 0, Start);
         var request = second.Register(_quota, Start);
         Assert.Equal("Research proposal", first.Message);
         Assert.Equal(0, _quota.Accepted);
@@ -179,12 +181,12 @@ public sealed class DomainTests
     public void FullQuotaRejectsRegistrationWithoutBlockingOtherLecturers()
     {
         Approve();
-        var second = new StudentRound(_admin.CreateStudent("s2", "Second", "02"), _round, 0);
+        var second = _round.Enroll(_admin.CreateStudent("s2", "Second", "02"), 0, Start);
         Assert.False(_quota.HasRoom);
         Assert.Throws<InvalidOperationException>(() => second.Register(_quota, Start));
         Assert.Empty(second.Requests);
         Assert.Equal(1, _quota.Accepted);
-        var alternate = new SupervisionQuota(_round, _reviewer, 1);
+        var alternate = _round.SetQuota(_reviewer, 1, Start);
         Assert.Equal(RequestStatus.Pending, second.Register(alternate, Start).Status);
     }
 
@@ -413,8 +415,8 @@ public sealed class DomainTests
     [Fact]
     public void WrongRoundCannotConsumeQuota()
     {
-        var other = new ThesisRound("Other", Dates());
-        var quota = new SupervisionQuota(other, _supervisor, 1);
+        var other = new ThesisRound("Other", "2026-2027", Dates());
+        var quota = other.SetQuota(_supervisor, 1, Start);
         Assert.Throws<InvalidOperationException>(() => _student.Register(quota, Start));
         Assert.Empty(_student.Requests);
     }
@@ -422,7 +424,7 @@ public sealed class DomainTests
     [Fact]
     public void ZeroQuotaBlocksRegistration()
     {
-        var quota = new SupervisionQuota(_round, _supervisor, 0);
+        var quota = _round.SetQuota(_supervisor, 0, Start);
         Assert.Throws<InvalidOperationException>(() => _student.Register(quota, Start));
         Assert.Empty(_student.Requests);
         Assert.Equal(0, quota.Accepted);
@@ -496,9 +498,11 @@ public sealed class DomainTests
     [Fact]
     public void CustomPdfLimitAndExtensionAreEnforced()
     {
-        var round = new ThesisRound("Small", Dates(), maxPdfBytes: 2);
-        var enrollment = new StudentRound(_student.Student, round, 0);
-        var thesis = enrollment.Register(new SupervisionQuota(round, _supervisor, 1), Start).Approve(Start);
+        var round = new ThesisRound("Small", "2026-2027", Dates(), maxPdfBytes: 2);
+        var enrollment = round.Enroll(_student.Student, 0, Start);
+        var quota = round.SetQuota(_supervisor, 1, Start);
+        round.Open(Start);
+        var thesis = enrollment.Register(quota, Start).Approve(Start);
         foreach (var stage in thesis.Progress)
         {
             stage.CommentOnProgress("OK", stage.SubmissionDeadline.At);
@@ -700,7 +704,7 @@ public sealed class DomainTests
     [InlineData(MilestoneType.Publication)]
     public void MissingSharedDeadlineRejected(MilestoneType missing)
     {
-        Assert.Throws<ArgumentException>(() => new ThesisRound("Incomplete", Dates().Where(m => m.Type != missing)));
+        Assert.Throws<ArgumentException>(() => new ThesisRound("Incomplete", "2026-2027", Dates().Where(m => m.Type != missing)));
     }
 
     [Fact]
@@ -757,5 +761,74 @@ public sealed class DomainTests
         Assert.Throws<UnauthorizedAccessException>(() => reviewChat.Send(_supervisor, "Private", Day(4)));
         Assert.Throws<InvalidOperationException>(() => reviewChat.Send(thesis.Student, "Late", Day(5)));
         Assert.Single(reviewChat.Read(_reviewer));
+    }
+
+    [Fact]
+    public void OpeningRequiresCreditDataAndQuotaAndRespectsRegistrationWindow()
+    {
+        var round = new ThesisRound("New", "2026-2027", Dates());
+        var entry = round.Enroll(_student.Student, null, Start);
+        Assert.Equal(RoundStatus.Draft, round.StatusAt(Start));
+        Assert.False(round.IsRegistrationOpen(Start));
+        Assert.Throws<InvalidOperationException>(() => round.Open(Start));
+        entry.UpdateCredits(0, Start);
+        Assert.Throws<InvalidOperationException>(() => round.Open(Start));
+        round.SetQuota(_supervisor, 1, Start);
+        round.Open(Start);
+        Assert.True(round.IsRegistrationOpen(Start));
+        Assert.Throws<InvalidOperationException>(() => round.Open(Start));
+        Assert.Equal(RoundStatus.Ended, round.StatusAt(Day(5)));
+    }
+
+    [Fact]
+    public void MissingCreditsBlockRegistrationUntilCorrected()
+    {
+        var entry = _round.Enroll(_admin.CreateStudent("s2", "Student", "02"), null, Start);
+        Assert.Equal(EligibilityStatus.MissingCredits, entry.Eligibility);
+        Assert.Throws<InvalidOperationException>(() => entry.Register(_quota, Start));
+        entry.UpdateCredits(0, Start);
+        Assert.True(entry.IsEligible);
+        Assert.Equal(RequestStatus.Pending, entry.Register(_quota, Start).Status);
+    }
+
+    [Fact]
+    public void ChangedEligibilityCannotConsumeLastPlace()
+    {
+        var request = _student.Register(_quota, Start);
+        _student.UpdateCredits(9, Start);
+        Assert.Throws<InvalidOperationException>(() => request.Approve(Start));
+        Assert.Equal(EligibilityStatus.ExcessCredits, _student.Eligibility);
+        Assert.Equal(0, _quota.Accepted);
+        Assert.Equal(RequestStatus.Pending, request.Status);
+        _student.UpdateCredits(8, Start);
+        Assert.Same(request.Approve(Start), _student.Thesis);
+    }
+
+    [Fact]
+    public void QuotaChangesPreserveAcceptedCount()
+    {
+        Approve();
+        Assert.Throws<InvalidOperationException>(() => _round.SetQuota(_supervisor, 0, Start));
+        Assert.Equal(1, _quota.Capacity);
+        Assert.Same(_quota, _round.SetQuota(_supervisor, 2, Start));
+        Assert.Equal(1, Assert.Single(_round.Quotas).Accepted);
+        Assert.True(_quota.HasRoom);
+    }
+
+    [Fact]
+    public void InvalidCreditOrDuplicateEntryCannotReplaceEnrollment()
+    {
+        Assert.Throws<InvalidOperationException>(() => _round.Enroll(_student.Student, 0, Start));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _student.UpdateCredits(-1, Start));
+        Assert.Equal(8, Assert.Single(_round.Enrollments).RemainingCredits);
+    }
+
+    [Fact]
+    public void ClosedRoundLocksCreditsAndQuotas()
+    {
+        Assert.Throws<InvalidOperationException>(() => _student.UpdateCredits(9, Day(5)));
+        Assert.Throws<InvalidOperationException>(() => _round.SetQuota(_supervisor, 2, Day(5)));
+        Assert.True(_student.IsEligible);
+        Assert.Equal(1, _quota.Capacity);
     }
 }

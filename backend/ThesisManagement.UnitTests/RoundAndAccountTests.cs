@@ -25,7 +25,7 @@ public sealed class RoundAndAccountTests
     {
         var dates = Dates();
         dates[1] = new Milestone(MilestoneType.RegistrationEnd, Start);
-        Assert.Throws<ArgumentException>(() => new ThesisRound("Invalid", dates));
+        Assert.Throws<ArgumentException>(() => new ThesisRound("Invalid", "2026-2027", dates));
     }
 
     [Fact]
@@ -50,12 +50,12 @@ public sealed class RoundAndAccountTests
     public void RoundRequiresBothProgressDeadlines()
     {
         var dates = Dates().Where(m => m.Type != MilestoneType.SecondProgress);
-        Assert.Throws<ArgumentException>(() => new ThesisRound("Incomplete", dates));
+        Assert.Throws<ArgumentException>(() => new ThesisRound("Incomplete", "2026-2027", dates));
     }
 
     [Fact]
     public void RoundRejectsNegativeCreditLimit()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ThesisRound("Invalid", Dates(), -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ThesisRound("Invalid", "2026-2027", Dates(), -1));
     }
 }
