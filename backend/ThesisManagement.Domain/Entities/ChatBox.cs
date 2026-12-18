@@ -23,12 +23,20 @@ public sealed class ChatBox : Entity
     private readonly List<Message> _messages = [];
     private Thesis _thesis = null!;
 
-    internal ChatBox(Thesis thesis) => _thesis = thesis;
+    internal ChatBox(Thesis thesis, Lecturer lecturer, DateTimeOffset createdAt)
+    {
+        _thesis = thesis;
+        LecturerId = lecturer.Id;
+        CreatedAt = createdAt;
+    }
+
+    public Guid LecturerId { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
 
     private void CheckMember(User user)
     {
         user.RequireActive();
-        if (user.Id != _thesis.Student.Id && user.Id != _thesis.Supervisor.Id)
+        if (user.Id != _thesis.Student.Id && user.Id != LecturerId)
             throw new UnauthorizedAccessException();
     }
 
@@ -42,7 +50,7 @@ public sealed class ChatBox : Entity
     {
         CheckMember(sender);
         _thesis.Round.RequireOpen(now);
-        Ensure(now >= _thesis.CreatedAt, "Message predates approval.");
+        Ensure(now >= CreatedAt, "Message predates chat.");
         _messages.Add(new Message(sender, body, now));
     }
 }

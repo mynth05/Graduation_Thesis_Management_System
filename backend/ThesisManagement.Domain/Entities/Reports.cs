@@ -76,8 +76,17 @@ public sealed class ProgressStage : Entity
         MilestoneType.SecondProgress => MilestoneType.SecondComment,
         _ => throw new InvalidOperationException("Invalid progress stage.")
     });
-    public ProgressComment? Comment { get; private set; }
-    public bool IsPublished => Comment?.Status == CommentStatus.Published;
+    private ProgressComment? _comment;
+    public bool IsPublished => _comment?.Status == CommentStatus.Published;
+    public ProgressComment? PublishedComment => IsPublished ? _comment : null;
+
+    public ProgressComment? ReadComment(User reader)
+    {
+        reader.RequireActive();
+        if (reader.Id == _thesis.Supervisor.Id) return _comment;
+        if (reader.Id == _thesis.Student.Id) return PublishedComment;
+        throw new UnauthorizedAccessException();
+    }
     public IReadOnlyList<Submission> Versions => _versions.OrderBy(v => v.Version).ToList().AsReadOnly();
     public Submission? Official => _versions.MaxBy(v => v.Version);
 
@@ -101,8 +110,8 @@ public sealed class ProgressStage : Entity
     public void CommentOnProgress(string content, DateTimeOffset now)
     {
         RequireCommentWindow(now);
-        if (Comment is null) Comment = new ProgressComment(content);
-        else Comment.Edit(content);
+        if (_comment is null) _comment = new ProgressComment(content);
+        else _comment.Edit(content);
         CommentedAt = now;
     }
 
@@ -110,7 +119,7 @@ public sealed class ProgressStage : Entity
     {
         RequireCommentWindow(now);
         Ensure(now >= CommentedAt && now >= (Official?.SubmittedAt ?? CreatedAt), "Comment or valid time required.");
-        Comment!.Publish();
+        (_comment ?? throw new InvalidOperationException("Comment required.")).Publish();
         PublishedAt = now;
     }
 }

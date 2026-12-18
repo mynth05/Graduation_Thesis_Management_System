@@ -231,7 +231,7 @@ public sealed class DomainTests
         stage.PublishComment(Day(1));
         Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Changed", Day(2)));
         Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, BeforeDay(2)));
-        Assert.Equal("Ready", stage.Comment!.Content);
+        Assert.Equal("Ready", stage.PublishedComment!.Content);
     }
 
     [Fact]
@@ -615,7 +615,8 @@ public sealed class DomainTests
         Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, Day(1)));
         _supervisor.Disable();
         Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Draft", Day(1)));
-        Assert.Null(stage.Comment);
+        _supervisor.Activate();
+        Assert.Null(stage.ReadComment(_supervisor));
         Assert.Empty(stage.Versions);
     }
 
@@ -652,7 +653,7 @@ public sealed class DomainTests
         Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Late", deadline));
         Assert.Throws<InvalidOperationException>(() => stage.PublishComment(deadline));
         Assert.False(stage.IsPublished);
-        Assert.Equal("Draft", stage.Comment!.Content);
+        Assert.Equal("Draft", stage.ReadComment(_supervisor)!.Content);
     }
 
     [Fact]
@@ -700,5 +701,61 @@ public sealed class DomainTests
     public void MissingSharedDeadlineRejected(MilestoneType missing)
     {
         Assert.Throws<ArgumentException>(() => new ThesisRound("Incomplete", Dates().Where(m => m.Type != missing)));
+    }
+
+    [Fact]
+    public void OnlySupervisorCanReadDraftUntilPublication()
+    {
+        var stage = Approve().Progress[0];
+        stage.CommentOnProgress("Draft", Day(2));
+        Assert.Null(stage.PublishedComment);
+        Assert.Null(stage.ReadComment(_student.Student));
+        Assert.Equal("Draft", stage.ReadComment(_supervisor)!.Content);
+        Assert.Throws<UnauthorizedAccessException>(() => stage.ReadComment(_reviewer));
+        stage.CommentOnProgress("Final", Day(2));
+        stage.PublishComment(Day(2));
+        Assert.Equal("Final", stage.ReadComment(_student.Student)!.Content);
+    }
+
+    [Fact]
+    public void PublicationWithoutCommentDoesNotLockStage()
+    {
+        var stage = Approve().Progress[0];
+        Assert.Throws<InvalidOperationException>(() => stage.PublishComment(Day(2)));
+        Assert.Null(stage.PublishedAt);
+        stage.CommentOnProgress("No report", Day(2));
+        stage.PublishComment(Day(2));
+        Assert.True(stage.IsPublished);
+    }
+
+    [Fact]
+    public void ReviewerChatRequiresAssignmentAndCannotBeBackdated()
+    {
+        var thesis = WithComments();
+        Assert.Throws<InvalidOperationException>(() => thesis.OpenReviewerChat(Day(3)));
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        thesis.ConfirmEligibility(Day(4));
+        thesis.AssignReviewer(_reviewer, Day(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.OpenReviewerChat(BeforeDay(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.OpenReviewerChat(Day(5)));
+        Assert.Null(thesis.ReviewerChat);
+    }
+
+    [Fact]
+    public void SupervisorAndReviewerChatsRemainPrivateAndSeparate()
+    {
+        var thesis = Reviewed(false);
+        var reviewChat = thesis.OpenReviewerChat(Day(4));
+        Assert.Same(reviewChat, thesis.OpenReviewerChat(Day(4)));
+        thesis.Chat.Send(_supervisor, "Supervision", Day(4));
+        reviewChat.Send(_reviewer, "Review", Day(4));
+        Assert.Equal("Supervision", Assert.Single(thesis.Chat.Read(thesis.Student)).Body);
+        Assert.Equal("Review", Assert.Single(reviewChat.Read(thesis.Student)).Body);
+        Assert.Throws<UnauthorizedAccessException>(() => reviewChat.Read(_supervisor));
+        Assert.Throws<UnauthorizedAccessException>(() => reviewChat.Read(_admin));
+        Assert.Throws<UnauthorizedAccessException>(() => thesis.Chat.Read(_reviewer));
+        Assert.Throws<UnauthorizedAccessException>(() => reviewChat.Send(_supervisor, "Private", Day(4)));
+        Assert.Throws<InvalidOperationException>(() => reviewChat.Send(thesis.Student, "Late", Day(5)));
+        Assert.Single(reviewChat.Read(_reviewer));
     }
 }
