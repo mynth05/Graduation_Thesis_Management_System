@@ -28,8 +28,7 @@ public sealed class StudentRound : Entity
         Student.RequireActive();
         quota.Lecturer.RequireActive();
         Ensure(quota.Round.Id == Round.Id && IsEligible, "Invalid round or excess credits.");
-        Ensure(now >= Round.Date(MilestoneType.RegistrationStart) &&
-               now <= Round.Date(MilestoneType.RegistrationEnd), "Registration closed.");
+        Ensure(Round.IsRegistrationOpen(now), "Registration closed.");
         Ensure(Thesis is null && LatestRequest?.Status != RequestStatus.Pending, "Already registered.");
         Ensure(LatestRequest is null || now >= LatestRequest.DecidedAt, "Backdated request.");
         quota.RequireRoom();

@@ -41,7 +41,8 @@ public sealed class Thesis : Entity
         Round.RequireOpen(now);
         Student.RequireActive();
         Ensure(Status is ThesisStatus.InProgress or ThesisStatus.FinalSubmitted &&
-            _progress.Count == 2 && _progress.All(p => p.IsPublished && now >= p.PublishedAt) && now <= Round.Date(MilestoneType.FinalReport) &&
+            _progress.Count == 2 && _progress.All(p => p.IsPublished && now >= p.PublishedAt) &&
+            !Round.GetMilestone(MilestoneType.FinalReport).IsPassed(now) &&
             (OfficialReport is null || now >= OfficialReport.SubmittedAt), "Final submission closed.");
         _reports.Add(new FinalReport(title, file, now, Round.MaxPdfBytes, (OfficialReport?.Version ?? 0) + 1));
         _status = ThesisStatus.FinalSubmitted;

@@ -69,6 +69,13 @@ public sealed class ProgressStage : Entity
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? CommentedAt { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
+    public Milestone SubmissionDeadline => _thesis.Round.GetMilestone(Stage);
+    public Milestone CommentDeadline => _thesis.Round.GetMilestone(Stage switch
+    {
+        MilestoneType.FirstProgress => MilestoneType.FirstComment,
+        MilestoneType.SecondProgress => MilestoneType.SecondComment,
+        _ => throw new InvalidOperationException("Invalid progress stage.")
+    });
     public ProgressComment? Comment { get; private set; }
     public bool IsPublished => Comment?.Status == CommentStatus.Published;
     public IReadOnlyList<Submission> Versions => _versions.OrderBy(v => v.Version).ToList().AsReadOnly();
@@ -78,16 +85,22 @@ public sealed class ProgressStage : Entity
     {
         _thesis.Round.RequireOpen(now);
         _thesis.Student.RequireActive();
-        Ensure(now >= CreatedAt && !IsPublished && now <= _thesis.Round.Date(Stage) &&
+        Ensure(now >= CreatedAt && !IsPublished && !SubmissionDeadline.IsPassed(now) &&
             (Official is null || now >= Official.SubmittedAt), "Submission closed.");
         _versions.Add(new Submission(file, now, Stage, (Official?.Version ?? 0) + 1));
     }
 
-    public void CommentOnProgress(string content, DateTimeOffset now)
+    private void RequireCommentWindow(DateTimeOffset now)
     {
         _thesis.Round.RequireOpen(now);
         _thesis.Supervisor.RequireActive();
-        Ensure(now >= (CommentedAt ?? CreatedAt), "Backdated comment.");
+        Ensure(!CommentDeadline.IsPassed(now) && now >= (CommentedAt ?? CreatedAt),
+            "Outside the comment window.");
+    }
+
+    public void CommentOnProgress(string content, DateTimeOffset now)
+    {
+        RequireCommentWindow(now);
         if (Comment is null) Comment = new ProgressComment(content);
         else Comment.Edit(content);
         CommentedAt = now;
@@ -95,8 +108,7 @@ public sealed class ProgressStage : Entity
 
     public void PublishComment(DateTimeOffset now)
     {
-        _thesis.Round.RequireOpen(now);
-        _thesis.Supervisor.RequireActive();
+        RequireCommentWindow(now);
         Ensure(now >= CommentedAt && now >= (Official?.SubmittedAt ?? CreatedAt), "Comment or valid time required.");
         Comment!.Publish();
         PublishedAt = now;

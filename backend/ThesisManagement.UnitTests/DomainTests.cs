@@ -8,8 +8,22 @@ public sealed class DomainTests
 {
     private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static DateTimeOffset Day(int day) => Start.AddDays(day);
-    private static Milestone[] Dates() => Enum.GetValues<MilestoneType>()
-        .Select(type => new Milestone(type, Day((int)type))).ToArray();
+    private static DateTimeOffset BeforeDay(int day) => Day(day).AddTicks(-1);
+    private static Milestone[] Dates() =>
+    [
+        new(MilestoneType.RegistrationStart, Start),
+        new(MilestoneType.RegistrationEnd, Day(1)),
+        new(MilestoneType.FirstProgress, Day(2)),
+        new(MilestoneType.FirstComment, Day(2).AddHours(12)),
+        new(MilestoneType.SecondProgress, Day(3)),
+        new(MilestoneType.SecondComment, Day(3).AddHours(12)),
+        new(MilestoneType.FinalReport, Day(4)),
+        new(MilestoneType.PeerReview, Day(4).AddMinutes(30)),
+        new(MilestoneType.Defense, Day(4).AddHours(6)),
+        new(MilestoneType.ScoreEntry, Day(4).AddHours(12)),
+        new(MilestoneType.Publication, Day(4).AddHours(18)),
+        new(MilestoneType.RoundEnd, Day(5))
+    ];
 
     private readonly Admin _admin = new("admin", "Admin");
     private readonly Department _department = new("IT");
@@ -41,8 +55,8 @@ public sealed class DomainTests
         var thesis = Approve();
         foreach (var stage in thesis.Progress)
         {
-            stage.CommentOnProgress("Missing report", Day(3));
-            stage.PublishComment(Day(3));
+            stage.CommentOnProgress("Missing report", stage.SubmissionDeadline.At);
+            stage.PublishComment(stage.SubmissionDeadline.At);
         }
         return thesis;
     }
@@ -50,7 +64,7 @@ public sealed class DomainTests
     private Thesis Reviewed(bool publish = true)
     {
         var thesis = WithComments();
-        thesis.SubmitFinal("Title", _pdf, Day(4));
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
         thesis.ConfirmEligibility(Day(4));
         var review = thesis.AssignReviewer(_reviewer, Day(4));
         review.Evaluate("Ready", Day(4));
@@ -71,7 +85,7 @@ public sealed class DomainTests
         var thesis = Reviewed();
         thesis.Schedule(Panel(), Day(4));
         var result = thesis.Result;
-        var now = Day(4).AddHours(2);
+        var now = Day(4).AddHours(7);
         result.Record(new SupervisorScore(_supervisor, 9), now);
         result.Record(new ReviewerScore(_reviewer, 7), now);
         result.Record(new DefenseScoreSheet(_reviewer, 6), now);
@@ -84,7 +98,7 @@ public sealed class DomainTests
     public void DefaultLimitAcceptsEight()
     {
         Assert.True(_student.IsEligible);
-        Assert.Equal(RequestStatus.Pending, _student.Register(_quota, Day(1)).Status);
+        Assert.Equal(RequestStatus.Pending, _student.Register(_quota, BeforeDay(1)).Status);
     }
 
     [Fact]
@@ -203,9 +217,9 @@ public sealed class DomainTests
     {
         var stage = Approve().Progress[0];
         stage.Submit(_pdf, Day(1));
-        stage.Submit(_pdf, Day(2));
+        stage.Submit(_pdf, BeforeDay(2));
         Assert.Equal(2, stage.Versions.Count);
-        Assert.Equal(Day(2), stage.Official!.SubmittedAt);
+        Assert.Equal(BeforeDay(2), stage.Official!.SubmittedAt);
     }
 
     [Fact]
@@ -216,7 +230,7 @@ public sealed class DomainTests
         stage.CommentOnProgress("Ready", Day(1));
         stage.PublishComment(Day(1));
         Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Changed", Day(2)));
-        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, Day(2)));
+        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, BeforeDay(2)));
         Assert.Equal("Ready", stage.Comment!.Content);
     }
 
@@ -226,7 +240,7 @@ public sealed class DomainTests
         var thesis = Approve();
         thesis.Progress[0].CommentOnProgress("Done", Day(2));
         thesis.Progress[0].PublishComment(Day(2));
-        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", _pdf, Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", _pdf, BeforeDay(4)));
     }
 
     [Fact]
@@ -234,7 +248,7 @@ public sealed class DomainTests
     {
         var thesis = WithComments();
         thesis.SubmitFinal("First", _pdf, Day(3));
-        thesis.SubmitFinal("Second", _pdf, Day(4));
+        thesis.SubmitFinal("Second", _pdf, BeforeDay(4));
         Submission report = Assert.IsType<FinalReport>(thesis.OfficialReport);
         Assert.Equal(MilestoneType.FinalReport, report.Stage);
         Assert.Equal("Second", thesis.OfficialReport!.Title);
@@ -246,7 +260,7 @@ public sealed class DomainTests
         var thesis = WithComments();
         thesis.SubmitFinal("Original", _pdf, Day(3));
         var large = new FileRef("file.pdf", "application/pdf", _pdf.SizeBytes + 1, "large");
-        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("New", large, Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("New", large, BeforeDay(4)));
         Assert.Equal("Original", thesis.OfficialReport!.Title);
     }
 
@@ -254,9 +268,9 @@ public sealed class DomainTests
     public void FinalRequiresTitleAndPdf()
     {
         var thesis = WithComments();
-        Assert.Throws<ArgumentException>(() => thesis.SubmitFinal(" ", _pdf, Day(4)));
+        Assert.Throws<ArgumentException>(() => thesis.SubmitFinal(" ", _pdf, BeforeDay(4)));
         var fake = new FileRef("file.pdf", "text/plain", 1, "fake");
-        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", fake, Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Title", fake, BeforeDay(4)));
     }
 
     [Fact]
@@ -270,7 +284,7 @@ public sealed class DomainTests
     public void EligibilityRequiredForReview()
     {
         var thesis = WithComments();
-        thesis.SubmitFinal("Title", _pdf, Day(4));
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
         Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_reviewer, Day(4)));
     }
 
@@ -278,7 +292,7 @@ public sealed class DomainTests
     public void SupervisorCannotReview()
     {
         var thesis = WithComments();
-        thesis.SubmitFinal("Title", _pdf, Day(4));
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
         thesis.ConfirmEligibility(Day(4));
         Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_supervisor, Day(4)));
     }
@@ -338,15 +352,15 @@ public sealed class DomainTests
     {
         var result = Graded(false);
         Assert.Throws<InvalidOperationException>(() =>
-            result.Record(new DefenseScoreSheet(_supervisor, 10), Day(4).AddHours(2)));
+            result.Record(new DefenseScoreSheet(_supervisor, 10), Day(4).AddHours(7)));
     }
 
     [Fact]
     public void TwoSheetsCannotPublish()
     {
         var result = Graded(false);
-        Assert.Throws<InvalidOperationException>(() => result.Record(new DefenseScoreSheet(_reviewer, 9), Day(4).AddHours(3)));
-        Assert.Throws<InvalidOperationException>(() => result.Publish(_admin, _weights, Day(4).AddHours(3)));
+        Assert.Throws<InvalidOperationException>(() => result.Record(new DefenseScoreSheet(_reviewer, 9), Day(4).AddHours(18)));
+        Assert.Throws<InvalidOperationException>(() => result.Publish(_admin, _weights, Day(4).AddHours(18)));
     }
 
     [Fact]
@@ -360,7 +374,7 @@ public sealed class DomainTests
     public void ReviewerCanAlsoGradeDefense()
     {
         var result = Graded();
-        result.Publish(_admin, _weights, Day(4).AddHours(3));
+        result.Publish(_admin, _weights, Day(4).AddHours(18));
         Assert.Equal(new PublishedGrades(9, 7, 8, 7.9m), result.ReadPublished());
     }
 
@@ -368,7 +382,7 @@ public sealed class DomainTests
     public void CorrectionRequiresAudit()
     {
         var result = Graded();
-        var now = Day(4).AddHours(3);
+        var now = Day(4).AddHours(18);
         result.Publish(_admin, _weights, now);
         Assert.Throws<InvalidOperationException>(() => result.Record(new SupervisorScore(_supervisor, 10), now));
         Assert.Throws<ArgumentException>(() => result.Correct(_admin, ScoreType.Supervisor, _supervisor.Id, 10, " ", now));
@@ -382,7 +396,7 @@ public sealed class DomainTests
     public void RoundEndLocksCorrections()
     {
         var result = Graded();
-        result.Publish(_admin, _weights, Day(4).AddHours(3));
+        result.Publish(_admin, _weights, Day(4).AddHours(18));
         Assert.Throws<InvalidOperationException>(() => result.Correct(_admin, ScoreType.Reviewer, _reviewer.Id, 10, "Correction", Day(5)));
         Assert.Empty(result.History(_admin));
     }
@@ -427,9 +441,9 @@ public sealed class DomainTests
     [Fact]
     public void RetryCannotPredateRejection()
     {
-        _student.Register(_quota, Start).Reject("No", Day(1));
+        _student.Register(_quota, Start).Reject("No", BeforeDay(1));
         Assert.Throws<InvalidOperationException>(() => _student.Register(_quota, Start));
-        Assert.Equal(2, _student.Register(_quota, Day(1)).Sequence);
+        Assert.Equal(2, _student.Register(_quota, BeforeDay(1)).Sequence);
     }
 
     [Fact]
@@ -456,8 +470,8 @@ public sealed class DomainTests
     public void SameInstantSubmissionsHaveDistinctVersions()
     {
         var stage = Approve().Progress[0];
-        stage.Submit(_pdf, Day(2));
-        stage.Submit(new FileRef("v2.pdf", "application/pdf", 1, "v2"), Day(2));
+        stage.Submit(_pdf, BeforeDay(2));
+        stage.Submit(new FileRef("v2.pdf", "application/pdf", 1, "v2"), BeforeDay(2));
         Assert.Equal(2, stage.Official!.Version);
         Assert.Equal("v2", stage.Official.File.StorageKey);
     }
@@ -487,12 +501,12 @@ public sealed class DomainTests
         var thesis = enrollment.Register(new SupervisionQuota(round, _supervisor, 1), Start).Approve(Start);
         foreach (var stage in thesis.Progress)
         {
-            stage.CommentOnProgress("OK", Day(3));
-            stage.PublishComment(Day(3));
+            stage.CommentOnProgress("OK", stage.SubmissionDeadline.At);
+            stage.PublishComment(stage.SubmissionDeadline.At);
         }
-        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Large", _pdf, Day(4)));
-        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Wrong", new FileRef("a.txt", "application/pdf", 2, "a"), Day(4)));
-        thesis.SubmitFinal("OK", new FileRef("a.pdf", "application/pdf", 2, "b"), Day(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Large", _pdf, BeforeDay(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Wrong", new FileRef("a.txt", "application/pdf", 2, "a"), BeforeDay(4)));
+        thesis.SubmitFinal("OK", new FileRef("a.pdf", "application/pdf", 2, "b"), BeforeDay(4));
         Assert.Single(thesis.Reports);
     }
 
@@ -528,7 +542,7 @@ public sealed class DomainTests
     }
 
     [Fact]
-    public void DefenseScoreRequiresStartedSession()
+    public void DefenseScoreRejectsBeforeStartAndAcceptsAfterEnd()
     {
         var thesis = Reviewed();
         var panel = Panel();
@@ -536,7 +550,7 @@ public sealed class DomainTests
         var sheet = new DefenseScoreSheet(_member, 0);
         Assert.Throws<InvalidOperationException>(() => thesis.Result.Record(sheet, panel.Start.AddTicks(-1)));
         Assert.Null(sheet.ResultId);
-        thesis.Result.Record(sheet, panel.Start);
+        thesis.Result.Record(sheet, panel.End.AddTicks(1));
         Assert.Equal(thesis.Result.Id, sheet.ResultId);
     }
 
@@ -560,7 +574,7 @@ public sealed class DomainTests
     public void RepublishingCannotReplaceWeights()
     {
         var result = Graded();
-        var now = Day(4).AddHours(3);
+        var now = Day(4).AddHours(18);
         result.Publish(_admin, _weights, now);
         Assert.Throws<InvalidOperationException>(() => result.Publish(_admin, new ScoreWeights(1, 0, 0), now));
         Assert.Equal(7.9m, result.ReadPublished().Total);
@@ -570,7 +584,7 @@ public sealed class DomainTests
     public void InvalidCorrectionsLeaveResultAndHistoryIntact()
     {
         var result = Graded();
-        var now = Day(4).AddHours(3);
+        var now = Day(4).AddHours(18);
         result.Publish(_admin, _weights, now);
         Assert.Throws<InvalidOperationException>(() => result.Correct(_admin, ScoreType.Supervisor, _supervisor.Id, 10, "Late", now.AddTicks(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -583,7 +597,7 @@ public sealed class DomainTests
     public void DefenseCorrectionRecalculatesRoundedMeanAndTotal()
     {
         var result = Graded();
-        var now = Day(4).AddHours(3);
+        var now = Day(4).AddHours(18);
         result.Publish(_admin, _weights, now);
         result.Correct(_admin, ScoreType.Defense, _member.Id, 9, "Review", now);
         Assert.Equal(new PublishedGrades(9, 7, 7.7m, 7.8m), result.ReadPublished());
@@ -603,5 +617,88 @@ public sealed class DomainTests
         Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Draft", Day(1)));
         Assert.Null(stage.Comment);
         Assert.Empty(stage.Versions);
+    }
+
+    [Fact]
+    public void RegistrationClosesAtDeadline()
+    {
+        Assert.Throws<InvalidOperationException>(() => _student.Register(_quota, Day(1)));
+        Assert.Empty(_student.Requests);
+    }
+
+    [Theory]
+    [InlineData(0, MilestoneType.FirstComment)]
+    [InlineData(1, MilestoneType.SecondComment)]
+    public void SubmissionClosesBeforeCommentWindowEnds(int index, MilestoneType commentType)
+    {
+        var stage = Approve().Progress[index];
+        var deadline = stage.SubmissionDeadline.At;
+        stage.Submit(_pdf, deadline.AddTicks(-1));
+        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, deadline));
+        Assert.Single(stage.Versions);
+        stage.CommentOnProgress("Received", deadline);
+        stage.PublishComment(_round.Date(commentType).AddTicks(-1));
+        Assert.True(stage.IsPublished);
+    }
+
+    [Theory]
+    [InlineData(0, MilestoneType.FirstComment)]
+    [InlineData(1, MilestoneType.SecondComment)]
+    public void CommentDeadlineLocksDraftAndPublication(int index, MilestoneType commentType)
+    {
+        var stage = Approve().Progress[index];
+        var deadline = _round.Date(commentType);
+        stage.CommentOnProgress("Draft", deadline.AddTicks(-1));
+        Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Late", deadline));
+        Assert.Throws<InvalidOperationException>(() => stage.PublishComment(deadline));
+        Assert.False(stage.IsPublished);
+        Assert.Equal("Draft", stage.Comment!.Content);
+    }
+
+    [Fact]
+    public void FinalDeadlineLocksTitleAndFile()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Original", _pdf, BeforeDay(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("Changed", _pdf, Day(4)));
+        Assert.Equal("Original", Assert.Single(thesis.Reports).Title);
+    }
+
+    [Fact]
+    public void ExistingStageUsesRescheduledDeadline()
+    {
+        var stage = Approve().Progress[0];
+        var newTime = Day(2).AddHours(1);
+        _round.Reschedule(MilestoneType.FirstProgress, newTime, Day(1));
+        stage.Submit(_pdf, Day(2));
+        Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, newTime));
+        Assert.Equal(newTime, stage.SubmissionDeadline.At);
+    }
+
+    [Fact]
+    public void InvalidChangesDoNotOverwriteSchedule()
+    {
+        var original = _round.Milestones.ToArray();
+        Assert.Throws<InvalidOperationException>(() =>
+            _round.Reschedule(MilestoneType.FirstProgress, Day(2).AddHours(1), Day(2)));
+        Assert.Throws<InvalidOperationException>(() =>
+            _round.Reschedule(MilestoneType.FinalReport, Day(1), Day(2)));
+        Assert.Throws<ArgumentException>(() =>
+            _round.Reschedule(MilestoneType.ScoreEntry, _round.Date(MilestoneType.Defense), Day(1)));
+        Assert.Throws<ArgumentException>(() =>
+            _round.Reschedule(MilestoneType.PeerReview, _round.Date(MilestoneType.Publication), Day(1)));
+        Assert.Equal(original, _round.Milestones);
+    }
+
+    [Theory]
+    [InlineData(MilestoneType.FirstComment)]
+    [InlineData(MilestoneType.SecondComment)]
+    [InlineData(MilestoneType.PeerReview)]
+    [InlineData(MilestoneType.Defense)]
+    [InlineData(MilestoneType.ScoreEntry)]
+    [InlineData(MilestoneType.Publication)]
+    public void MissingSharedDeadlineRejected(MilestoneType missing)
+    {
+        Assert.Throws<ArgumentException>(() => new ThesisRound("Incomplete", Dates().Where(m => m.Type != missing)));
     }
 }

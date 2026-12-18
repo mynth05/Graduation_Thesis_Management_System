@@ -4,7 +4,13 @@ public enum AccountStatus { Active, Disabled }
 public enum RequestStatus { Pending, Approved, Rejected }
 public enum ThesisStatus { InProgress, FinalSubmitted, Eligible, UnderReview, Scheduled, Published }
 public enum CommentStatus { Draft, Published }
-public enum MilestoneType { RegistrationStart, RegistrationEnd, FirstProgress, SecondProgress, FinalReport, RoundEnd }
+public enum MilestoneType
+{
+    RegistrationStart, RegistrationEnd,
+    FirstProgress, FirstComment,
+    SecondProgress, SecondComment,
+    FinalReport, PeerReview, Defense, ScoreEntry, Publication, RoundEnd
+}
 public enum CommitteeRole { Chair, Secretary, Member }
 public enum NotificationType { Registration, Progress, Review, Defense, Result }
 public enum ScoreType { Supervisor, Reviewer, Defense }
