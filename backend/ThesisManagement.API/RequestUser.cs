@@ -1,22 +1,15 @@
-using System.Security.Claims;
+using ThesisManagement.Application.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
-using ThesisManagement.Infrastructure.Persistence;
 
 namespace ThesisManagement.API;
 
-internal sealed class RequestUser(IHttpContextAccessor accessor, ThesisDbContext db) : ICurrentUser
+public sealed class RequestUser : ICurrentUser
 {
-    public User User
-    {
-        get
-        {
-            var identity = accessor.HttpContext?.User.Identity as ClaimsIdentity;
-            if (identity?.IsAuthenticated != true ||
-                !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id))
-                throw new UnauthorizedAccessException();
+    private VerifiedAccount? _account;
+    private VerifiedAccount Account => _account ?? throw new UnauthorizedAccessException();
+    public User User => Account.DomainUser;
+    public UserProfile Profile => UserProfile.From(User, Account.Email);
 
-            return db.DomainUsers.Find(id) ?? throw new UnauthorizedAccessException();
-        }
-    }
+    internal void Authenticate(VerifiedAccount account) => _account = account;
 }
