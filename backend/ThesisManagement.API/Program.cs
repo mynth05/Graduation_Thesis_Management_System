@@ -45,6 +45,9 @@ else
 
 builder.Services.AddControllers(options => options.Filters.Add<BusinessErrorFilter>());
 builder.Services.AddSchoolOpenApi();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, SubjectIdentifier>();
+builder.Services.AddSingleton<IProgressObserver, LiveNotices>();
 
 var app = builder.Build();
 
@@ -60,6 +63,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
 
