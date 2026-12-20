@@ -3,6 +3,7 @@ using ThesisManagement.API;
 using ThesisManagement.API.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Infrastructure.Persistence;
+using ThesisManagement.Application.Defense;
 
 var builder = WebApplication.CreateBuilder(args);
 

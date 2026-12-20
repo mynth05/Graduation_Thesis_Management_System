@@ -22,6 +22,7 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Registration closed." } => (409, "Ngoài thời gian đăng ký."),
             InvalidOperationException { Message: "Missing or excess credits." } => (409, "Chưa đủ điều kiện tín chỉ."),
             InvalidOperationException { Message: "Already registered." } => (409, "Đã gửi đăng ký hoặc có đồ án."),
+            InvalidOperationException { Message: "Final report required." } => (409, "Đồ án chưa nộp báo cáo cuối hoặc đã được xác nhận."),
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };
