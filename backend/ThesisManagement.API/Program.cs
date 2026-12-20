@@ -19,6 +19,9 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IProgressRepository, ProgressRepository>();
     builder.Services.AddScoped<IReviewerRooms, ReviewerRooms>();
     builder.Services.AddScoped<ProgressPublisher>();
+    builder.Services.AddScoped<ReminderPlanner>();
+    builder.Services.AddScoped<IReminderJob, ReminderJob>();
+    builder.Services.AddHostedService<ReminderWorker>();
     builder.Services.AddScoped<ProgressService>();
     builder.Services.AddScoped<ChatService>();
     builder.Services.AddScoped<IRoundDirectory, RoundDirectory>();
