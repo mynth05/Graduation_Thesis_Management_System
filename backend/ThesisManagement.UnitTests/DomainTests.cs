@@ -831,4 +831,44 @@ public sealed class DomainTests
         Assert.True(_student.IsEligible);
         Assert.Equal(1, _quota.Capacity);
     }
+    
+    [Fact]
+    public void SupervisorCanRejectDefenseWithReason()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        thesis.RejectEligibility("Chưa hoàn thành chương thực nghiệm", Day(4));
+        Assert.Equal(ThesisStatus.NotEligible, thesis.Status);
+        Assert.Equal("Chưa hoàn thành chương thực nghiệm", thesis.IneligibilityReason);
+        Assert.Equal(Day(4), thesis.IneligibleAt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void DefenseRejectionRequiresReason(string reason)
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        Assert.Throws<ArgumentException>(() => thesis.RejectEligibility(reason, Day(4)));
+        Assert.Equal(ThesisStatus.FinalSubmitted, thesis.Status);
+    }
+
+    [Fact]
+    public void DefenseRejectionRequiresFinalReport()
+    {
+        var thesis = WithComments();
+        Assert.Throws<InvalidOperationException>(() => thesis.RejectEligibility("Thiếu báo cáo", Day(4)));
+    }
+
+    [Fact]
+    public void RejectedThesisCannotContinue()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        thesis.RejectEligibility("Chưa đạt", Day(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.ConfirmEligibility(Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_reviewer, Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("New title", _pdf, BeforeDay(4)));
+    }
 }
