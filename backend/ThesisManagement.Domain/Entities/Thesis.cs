@@ -23,6 +23,8 @@ public sealed class Thesis : Entity
 
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? EligibleAt { get; private set; }
+    public string? IneligibilityReason { get; private set; }
+    public DateTimeOffset? IneligibleAt { get; private set; }
     public Student Student { get; private set; } = null!;
     public Lecturer Supervisor { get; private set; } = null!;
     public ThesisRound Round { get; private set; } = null!;
@@ -58,6 +60,15 @@ public sealed class Thesis : Entity
         _status = ThesisStatus.Eligible;
     }
 
+    public void RejectEligibility(string reason, DateTimeOffset now)
+    {
+        Round.RequireOpen(now);
+        Ensure(Status == ThesisStatus.FinalSubmitted && now >= OfficialReport?.SubmittedAt, "Final report required.");
+        IneligibilityReason = Required(reason);
+        IneligibleAt = now;
+        _status = ThesisStatus.NotEligible;
+    }
+    
     public ReviewAssignment AssignReviewer(Lecturer reviewer, DateTimeOffset now)
     {
         Round.RequireOpen(now);

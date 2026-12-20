@@ -4,7 +4,7 @@ public enum AccountStatus { Active, Disabled }
 public enum RoundStatus { Draft, Open, Ended }
 public enum EligibilityStatus { MissingCredits, Eligible, ExcessCredits }
 public enum RequestStatus { Pending, Approved, Rejected }
-public enum ThesisStatus { InProgress, FinalSubmitted, Eligible, UnderReview, Scheduled, Published }
+public enum ThesisStatus { InProgress, FinalSubmitted, Eligible, UnderReview, Scheduled, Published, NotEligible }
 public enum CommentStatus { Draft, Published }
 public enum MilestoneType
 {
