@@ -15,6 +15,13 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddSingleton<ICreditFileReader, CsvCreditFileReader>();
     builder.Services.AddScoped<IRoundDirectory, RoundDirectory>();
     builder.Services.AddScoped<SupervisionRepository>();
+    builder.Services.AddScoped<DefenseRepository>();
+    builder.Services.AddScoped<IDefenseRepository>(sp => sp.GetRequiredService<DefenseRepository>());
+    builder.Services.AddScoped<IDefenseJournal>(sp => sp.GetRequiredService<DefenseRepository>());
+    builder.Services.AddScoped<IDefenseObserver, DefenseAlerts>();
+    builder.Services.AddScoped<IDefenseObserver, DefenseAudit>();
+    builder.Services.AddScoped<DefensePublisher>();
+    builder.Services.AddScoped<DefenseEligibilityService>();
     builder.Services.AddScoped<ISupervisionRepository>(sp => sp.GetRequiredService<SupervisionRepository>());
     builder.Services.AddScoped<IRegistrationJournal>(sp => sp.GetRequiredService<SupervisionRepository>());
     builder.Services.AddScoped<IRegistrationObserver, RegistrationAlerts>();
@@ -52,6 +59,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (app.Environment.IsDevelopment() && args.Contains("--seed-dev"))
+{
+    await DevelopmentSeed.RunAsync(app.Services);
+    return;
+}
 
 app.Run();
 
