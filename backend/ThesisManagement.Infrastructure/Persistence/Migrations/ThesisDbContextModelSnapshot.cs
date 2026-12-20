@@ -114,6 +114,36 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("RoundChanges");
                 });
 
+            modelBuilder.Entity("ThesisManagement.Application.Supervision.RegistrationEvent", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("RequestId", "Status");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("RecipientId");
+
+                    b.ToTable("RegistrationJournal", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.ChatBox", b =>
                 {
                     b.Property<Guid>("Id")
@@ -708,6 +738,27 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasOne("ThesisManagement.Domain.Entities.ThesisRound", null)
                         .WithMany()
                         .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ThesisManagement.Application.Supervision.RegistrationEvent", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.SupervisionRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
