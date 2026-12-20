@@ -8,9 +8,13 @@ public sealed class Notification : Entity
     private Notification() { }
 
     public Notification(User recipient, NotificationType type, string body, DateTimeOffset createdAt)
+        : this(recipient.Id, type, body, createdAt) { }
+
+    public Notification(Guid recipientId, NotificationType type, string body, DateTimeOffset createdAt)
     {
+        if (recipientId == Guid.Empty) throw new ArgumentException(nameof(recipientId));
         if (!Enum.IsDefined(type)) throw new ArgumentOutOfRangeException(nameof(type));
-        RecipientId = recipient.Id;
+        RecipientId = recipientId;
         Type = type;
         Body = Required(body);
         CreatedAt = createdAt;
