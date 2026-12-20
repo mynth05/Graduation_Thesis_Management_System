@@ -14,5 +14,5 @@ public enum MilestoneType
     FinalReport, PeerReview, Defense, ScoreEntry, Publication, RoundEnd
 }
 public enum CommitteeRole { Chair, Secretary, Member }
-public enum NotificationType { Registration, Progress, Review, Defense, Result }
+public enum NotificationType { Registration, Progress, Review, Defense, Result, Chat, Reminder }
 public enum ScoreType { Supervisor, Reviewer, Defense }
