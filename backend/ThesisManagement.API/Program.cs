@@ -1,4 +1,4 @@
-using ThesisManagement.API;
+using ThesisManagement.API.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Infrastructure.Persistence;
 
@@ -7,8 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
 {
     builder.Services.AddThesisPersistence(connection);
-    builder.Services.AddHttpContextAccessor();
-    builder.Services.AddScoped<ICurrentUser, RequestUser>();
+    builder.Services.AddSchoolLogin(builder.Configuration);
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<ICreditFileReader, CsvCreditFileReader>();
     builder.Services.AddScoped<CreditService>();
@@ -20,23 +19,29 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<ThesisRoundService>();
     builder.Services.AddScoped<IRoundSchedule>(provider => provider.GetRequiredService<ThesisRoundService>());
 }
+else
+{
+    throw new InvalidOperationException("Cần cấu hình ConnectionStrings__Thesis để chạy API.");
+}
 
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddSchoolOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
 app.UseHttpsRedirection();
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Quản lý đồ án v1"));
+}
+
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
 app.Run();
+
+public partial class Program;

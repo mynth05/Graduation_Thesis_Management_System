@@ -8,7 +8,7 @@ Tại thư mục backend, dùng PowerShell và .NET SDK 10. Cấp chuỗi kết 
 
 - `ConnectionStrings__Thesis` chứa Server, Port, Database, User ID, Password và SslMode. Kết nối từ xa phải có VerifyFull, tên máy khớp chứng chỉ và CA tin cậy. Loopback cho phép Required với máy thử nghiệm. Không bật ghi log dữ liệu nhạy cảm.
 - `Rounds__DefaultCapacity` là hạn mức không âm do khoa cấu hình. `Rounds__CreditLimit` mặc định 8, `Rounds__MaxPdfBytes` mặc định 104857600.
-- Nếu không cấu hình kết nối, API mẫu khởi động mà không đăng ký dịch vụ dữ liệu. Khi đã cấu hình, danh tính phải được xác thực và có NameIdentifier là Guid của User trong Domain. RequestUser từ chối yêu cầu thiếu danh tính. Identity/JWT và endpoint nghiệp vụ thuộc bước sau.
+- Từ UC16, API cần cả kết nối MySQL, hạn mức mặc định và khóa ký JWT khi khởi động. Xem [cấu hình đăng nhập và hợp đồng UC17](authentication.md). RequestUser lấy người dùng đã kiểm tra từ phiên JWT.
 - DesignTimeFactory đọc biến môi trường trực tiếp. Chỉ chạy update khi đã kiểm tra đúng máy chủ và database. API không tự tạo, xóa hay migration khi khởi động.
 
 ```powershell
@@ -21,6 +21,8 @@ dotnet ef database update --project ThesisManagement.Infrastructure
 ```
 
 ## Phạm vi dữ liệu
+
+- SchoolIdentity tạo các bảng ASP.NET Core Identity dùng chung ThesisDbContext. `db.DomainUsers` truy xuất các tài khoản nghiệp vụ trong Users. `db.Users` là tập IdentityAccount trong AspNetUsers.
 
 - InitialRounds tạo bảng tài khoản TPH và bộ môn dùng chung, Roster, Rounds, Milestones, Enrollments, Quotas và RoundChanges. Roster gắn tài khoản được quản trị viên phụ trách với năm học. Cần nạp danh sách theo phạm vi quản trị trước khi tạo đợt. Không có mật khẩu, tài khoản mẫu hoặc seed cố định trong migration.
 - SupervisionAndProgress lưu yêu cầu, đồ án, kỳ tiến độ, nhận xét, hai loại báo cáo theo TPH, tệp FileRef theo chủ sở hữu, phòng chat, tin nhắn và thông báo. Một hàng ChatBoxes được định danh duy nhất theo đồ án và giảng viên. Hai thuộc tính Chat và ReviewerChat đọc từ bộ sưu tập riêng. Mỗi phiên bản nộp giữ một bản sao FileRef. Thời gian ghi UTC ở độ chính xác micro giây.
