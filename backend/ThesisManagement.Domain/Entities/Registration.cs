@@ -39,16 +39,22 @@ public sealed class StudentRound : Entity
     public SupervisionRequest Register(SupervisionQuota quota, DateTimeOffset now, string? message = null)
     {
         ArgumentNullException.ThrowIfNull(quota);
-        Student.RequireActive();
+        RequireRegistration(now);
         quota.Lecturer.RequireActive();
-        Ensure(quota.Round.Id == Round.Id && IsEligible, "Invalid round or excess credits.");
-        Ensure(Round.IsRegistrationOpen(now), "Registration closed.");
-        Ensure(Thesis is null && LatestRequest?.Status != RequestStatus.Pending, "Already registered.");
-        Ensure(LatestRequest is null || now >= LatestRequest.DecidedAt, "Backdated request.");
+        Ensure(quota.Round.Id == Round.Id, "Invalid round.");
         quota.RequireRoom();
         var request = new SupervisionRequest(this, quota, now, (LatestRequest?.Sequence ?? 0) + 1, message);
         _requests.Add(request);
         return request;
+    }
+
+    public void RequireRegistration(DateTimeOffset now)
+    {
+        Student.RequireActive();
+        Ensure(IsEligible, "Missing or excess credits.");
+        Ensure(Round.IsRegistrationOpen(now), "Registration closed.");
+        Ensure(Thesis is null && LatestRequest?.Status != RequestStatus.Pending, "Already registered.");
+        Ensure(LatestRequest is null || now >= LatestRequest.DecidedAt, "Backdated request.");
     }
 
     internal Thesis Assign(SupervisionRequest request, DateTimeOffset now)
@@ -117,29 +123,56 @@ public sealed class SupervisionRequest : Entity
     public RequestStatus Status { get; private set; }
     public string? RejectionReason { get; private set; }
 
-    private void RequirePending(DateTimeOffset now)
+    private RequestState State => Status == RequestStatus.Pending ? PendingState.Instance : ClosedState.Instance;
+
+    public void Reject(string reason, DateTimeOffset now) => State.Reject(this, reason, now);
+
+    public Thesis Approve(DateTimeOffset now) => State.Approve(this, now);
+
+    private abstract class RequestState
     {
-        Enrollment.Round.RequireOpen(now);
-        Ensure(Status == RequestStatus.Pending && now >= CreatedAt, "Request unavailable.");
+        public abstract Thesis Approve(SupervisionRequest request, DateTimeOffset now);
+        public abstract void Reject(SupervisionRequest request, string reason, DateTimeOffset now);
     }
 
-    public void Reject(string reason, DateTimeOffset now)
+    private sealed class PendingState : RequestState
     {
-        RequirePending(now);
-        Quota.Lecturer.RequireActive();
-        RejectionReason = Required(reason);
-        DecidedAt = now;
-        Status = RequestStatus.Rejected;
+        public static readonly PendingState Instance = new();
+
+        private static void Validate(SupervisionRequest request, DateTimeOffset now)
+        {
+            request.Enrollment.Round.RequireOpen(now);
+            Ensure(now >= request.CreatedAt, "Request unavailable.");
+            request.Quota.Lecturer.RequireActive();
+        }
+
+        public override Thesis Approve(SupervisionRequest request, DateTimeOffset now)
+        {
+            Validate(request, now);
+            request.Enrollment.Student.RequireActive();
+            var thesis = request.Enrollment.Assign(request, now);
+            request.DecidedAt = now;
+            request.Status = RequestStatus.Approved;
+            return thesis;
+        }
+
+        public override void Reject(SupervisionRequest request, string reason, DateTimeOffset now)
+        {
+            Validate(request, now);
+            request.RejectionReason = Required(reason);
+            request.DecidedAt = now;
+            request.Status = RequestStatus.Rejected;
+        }
     }
 
-    public Thesis Approve(DateTimeOffset now)
+    private sealed class ClosedState : RequestState
     {
-        RequirePending(now);
-        Enrollment.Student.RequireActive();
-        Quota.Lecturer.RequireActive();
-        var thesis = Enrollment.Assign(this, now);
-        DecidedAt = now;
-        Status = RequestStatus.Approved;
-        return thesis;
+        public static readonly ClosedState Instance = new();
+
+        public override Thesis Approve(SupervisionRequest request, DateTimeOffset now) =>
+            throw new InvalidOperationException("Request already decided.");
+
+        public override void Reject(SupervisionRequest request, string reason, DateTimeOffset now) =>
+            throw new InvalidOperationException("Request already decided.");
     }
 }

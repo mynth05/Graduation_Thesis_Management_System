@@ -37,7 +37,7 @@ public sealed class RoleProbeController(ICurrentUser current) : ControllerBase
     public IActionResult StudentOnly() => Ok(current.User.Id);
 }
 
-public sealed class AuthenticationApiTests : IAsyncLifetime
+public sealed partial class AuthenticationApiTests : IAsyncLifetime
 {
     private MySqlDatabase? _database;
     private WebApplicationFactory<Program>? _factory;

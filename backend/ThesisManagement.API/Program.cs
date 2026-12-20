@@ -1,3 +1,5 @@
+using ThesisManagement.Application.Supervision;
+using ThesisManagement.API;
 using ThesisManagement.API.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Infrastructure.Persistence;
@@ -10,6 +12,14 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddSchoolLogin(builder.Configuration);
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<ICreditFileReader, CsvCreditFileReader>();
+    builder.Services.AddScoped<IRoundDirectory, RoundDirectory>();
+    builder.Services.AddScoped<SupervisionRepository>();
+    builder.Services.AddScoped<ISupervisionRepository>(sp => sp.GetRequiredService<SupervisionRepository>());
+    builder.Services.AddScoped<IRegistrationJournal>(sp => sp.GetRequiredService<SupervisionRepository>());
+    builder.Services.AddScoped<IRegistrationObserver, RegistrationAlerts>();
+    builder.Services.AddScoped<IRegistrationObserver, RegistrationAudit>();
+    builder.Services.AddScoped<RegistrationPublisher>();
+    builder.Services.AddScoped<SupervisionService>();
     builder.Services.AddScoped<CreditService>();
     builder.Services.AddScoped<IEligibilityChecker, EligibilityChecker>();
 
@@ -24,7 +34,7 @@ else
     throw new InvalidOperationException("Cần cấu hình ConnectionStrings__Thesis để chạy API.");
 }
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<BusinessErrorFilter>());
 builder.Services.AddSchoolOpenApi();
 
 var app = builder.Build();
