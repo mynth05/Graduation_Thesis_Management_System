@@ -94,6 +94,13 @@ internal sealed class SupervisionMapping : IEntityTypeConfiguration<SupervisionR
         b.ToTable("Messages");
         b.Property(x => x.Id).ValueGeneratedNever();
         b.HasOne<User>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.Restrict);
+        b.OwnsOne(m => m.Attachment, file =>
+        {
+            file.Property(x => x.FileName).HasMaxLength(255);
+            file.Property(x => x.ContentType).HasMaxLength(128);
+            file.Property(x => x.StorageKey).HasMaxLength(512);
+            file.Property(x => x.SizeBytes);
+        });
         b.HasIndex("ChatId", nameof(Message.SentAt));
     }
 
@@ -102,6 +109,8 @@ internal sealed class SupervisionMapping : IEntityTypeConfiguration<SupervisionR
         b.ToTable("Notifications");
         b.Property(x => x.Id).ValueGeneratedNever();
         b.HasOne<User>().WithMany().HasForeignKey(x => x.RecipientId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.ReminderKey).HasMaxLength(180);
+        b.HasIndex(x => x.ReminderKey).IsUnique();
         b.HasIndex(x => new { x.RecipientId, x.CreatedAt });
     }
 }

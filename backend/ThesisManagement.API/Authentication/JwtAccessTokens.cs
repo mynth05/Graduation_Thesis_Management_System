@@ -72,7 +72,19 @@ internal sealed class JwtAccessTokens : IAccessTokenIssuer
             NameClaimType = "sub",
             RoleClaimType = "role"
         };
-        options.Events = new JwtBearerEvents { OnTokenValidated = ValidateAccountAsync };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = ValidateAccountAsync,
+            OnMessageReceived = context =>
+            {
+                var request = context.Request;
+                if (request.IsHttps && request.Path == "/hubs/chat" &&
+                    (context.HttpContext.WebSockets.IsWebSocketRequest ||
+                     request.Headers.Accept.ToString().Contains("text/event-stream", StringComparison.OrdinalIgnoreCase)))
+                    context.Token = request.Query["access_token"];
+                return Task.CompletedTask;
+            }
+        };
     }
 
     private static async Task ValidateAccountAsync(TokenValidatedContext context)
