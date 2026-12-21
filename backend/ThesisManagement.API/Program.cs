@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Progress;
 using ThesisManagement.Application.Supervision;
 using ThesisManagement.API;
 using ThesisManagement.API.Authentication;
@@ -12,6 +13,17 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddSchoolLogin(builder.Configuration);
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<ICreditFileReader, CsvCreditFileReader>();
+    var limits = builder.Configuration.GetSection("Uploads").Get<FilePolicy>() ?? new FilePolicy();
+    builder.Services.AddSingleton(limits);
+    builder.Services.AddScoped<IPrivateFiles, PrivateFiles>();
+    builder.Services.AddScoped<IProgressRepository, ProgressRepository>();
+    builder.Services.AddScoped<IReviewerRooms, ReviewerRooms>();
+    builder.Services.AddScoped<ProgressPublisher>();
+    builder.Services.AddScoped<ReminderPlanner>();
+    builder.Services.AddScoped<IReminderJob, ReminderJob>();
+    builder.Services.AddHostedService<ReminderWorker>();
+    builder.Services.AddScoped<ProgressService>();
+    builder.Services.AddScoped<ChatService>();
     builder.Services.AddScoped<IRoundDirectory, RoundDirectory>();
     builder.Services.AddScoped<SupervisionRepository>();
     builder.Services.AddScoped<ISupervisionRepository>(sp => sp.GetRequiredService<SupervisionRepository>());
@@ -36,6 +48,9 @@ else
 
 builder.Services.AddControllers(options => options.Filters.Add<BusinessErrorFilter>());
 builder.Services.AddSchoolOpenApi();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, SubjectIdentifier>();
+builder.Services.AddSingleton<IProgressObserver, LiveNotices>();
 
 var app = builder.Build();
 
@@ -51,6 +66,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
 
