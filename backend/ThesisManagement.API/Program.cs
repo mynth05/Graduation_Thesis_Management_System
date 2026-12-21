@@ -64,10 +64,12 @@ var app = builder.Build();
 
 app.UseHttpsRedirection();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && args.Contains("--seed-dev"))
 {
-    app.MapOpenApi().AllowAnonymous();
-    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Quản lý đồ án v1"));
+    var password = app.Configuration["Seed:Password"]
+        ?? throw new InvalidOperationException("Cần đặt biến môi trường Seed__Password trước khi seed.");
+    await DevelopmentSeed.RunAsync(app.Services, password);
+    return;
 }
 
 app.UseAuthentication();
@@ -78,7 +80,9 @@ app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpira
 
 if (app.Environment.IsDevelopment() && args.Contains("--seed-dev"))
 {
-    await DevelopmentSeed.RunAsync(app.Services);
+    var password = app.Configuration["Seed:Password"]
+        ?? throw new InvalidOperationException("Cần đặt biến môi trường Seed__Password trước khi seed.");
+    await DevelopmentSeed.RunAsync(app.Services, password);
     return;
 }
 

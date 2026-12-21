@@ -1,29 +1,58 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using ThesisManagement.Application.Progress;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
-using ThesisManagement.Domain.ValueObjects;
 using ThesisManagement.Infrastructure.Authentication;
 using ThesisManagement.Infrastructure.Persistence;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
 
 namespace ThesisManagement.API;
 
-// Dữ liệu mẫu chỉ dùng trên máy phát triển, chạy bằng:
+// Dữ liệu mẫu chỉ dùng trên máy phát triển, chỉ chạy vào database demo riêng (tên kết thúc bằng _demo):
+//   $env:ConnectionStrings__Thesis = "...;Database=gtms_demo;..."
+//   $env:Seed__Password = "<mật khẩu tự chọn>"
 //   dotnet run --project ThesisManagement.API --launch-profile https -- --seed-dev
-// Tạo 1 quản trị, 2 giảng viên, 2 sinh viên và 1 đợt đang mở. Hai đồ án đã có
-// nhận xét hai đợt và đã nộp báo cáo cuối, sẵn sàng để thử UC09.
+// Tạo 1 quản trị, 2 giảng viên, 2 sinh viên và 1 đợt đang mở. Hai đồ án đã có nhận xét hai đợt
+// và đã nộp báo cáo cuối bằng PDF thật, sẵn sàng để thử UC09.
+// Chạy lại khi dữ liệu đã có: chỉ đổi mật khẩu các tài khoản mẫu sang Seed__Password.
 internal static class DevelopmentSeed
 {
-    public const string Password = "Demo@12345";
     private const string AcademicYear = "2026-2027";
 
-    public static async Task RunAsync(IServiceProvider services)
+    private static readonly string[] Emails =
+    [
+        "admin@hust.edu.vn", "gv.huongdan@hust.edu.vn", "gv.khac@hust.edu.vn",
+        "an.nv@sis.hust.edu.vn", "binh.tt@sis.hust.edu.vn"
+    ];
+
+    public static async Task RunAsync(IServiceProvider services, string password)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ThesisDbContext>();
         var accounts = scope.ServiceProvider.GetRequiredService<UserManager<IdentityAccount>>();
-        if (await accounts.FindByEmailAsync("admin@hust.edu.vn") is not null)
+        var files = scope.ServiceProvider.GetRequiredService<IPrivateFiles>();
+
+        var database = db.Database.GetDbConnection().Database;
+        if (!database.EndsWith("_demo", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Chỉ seed vào database demo riêng, tên kết thúc bằng _demo.");
+
+        // Mọi thay đổi nằm trong một giao dịch: lỗi giữa chừng thì không để lại dữ liệu dở dang.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        if (await accounts.FindByEmailAsync(Emails[0]) is not null)
         {
-            Console.WriteLine("Dữ liệu mẫu đã có, bỏ qua.");
+            foreach (var email in Emails)
+            {
+                if (await accounts.FindByEmailAsync(email) is not { } existing) continue;
+                await accounts.RemovePasswordAsync(existing);
+                Check(await accounts.AddPasswordAsync(existing, password));
+            }
+            await transaction.CommitAsync();
+            Console.WriteLine("Dữ liệu mẫu đã có, đã đổi mật khẩu các tài khoản mẫu.");
             return;
         }
 
@@ -39,19 +68,10 @@ internal static class DevelopmentSeed
         db.AddRange(department, admin, supervisor, otherLecturer, first, second);
         await db.SaveChangesAsync();
 
-        (User User, string Email)[] logins =
-        [
-            (admin, "admin@hust.edu.vn"),
-            (supervisor, "gv.huongdan@hust.edu.vn"),
-            (otherLecturer, "gv.khac@hust.edu.vn"),
-            (first, "an.nv@sis.hust.edu.vn"),
-            (second, "binh.tt@sis.hust.edu.vn")
-        ];
-        foreach (var (user, email) in logins)
+        User[] users = [admin, supervisor, otherLecturer, first, second];
+        foreach (var (user, email) in users.Zip(Emails))
         {
-            var created = await accounts.CreateAsync(new IdentityAccount(user, email), Password);
-            if (!created.Succeeded)
-                throw new InvalidOperationException(string.Join("; ", created.Errors.Select(e => e.Description)));
+            Check(await accounts.CreateAsync(new IdentityAccount(user, email), password));
             if (user is not Admin) db.Roster.Add(new RosterEntry(admin.Id, AcademicYear, user.Id));
         }
 
@@ -85,16 +105,34 @@ internal static class DevelopmentSeed
                 stage.CommentOnProgress("Tiến độ đạt yêu cầu.", at);
                 stage.PublishComment(at);
             }
-            thesis.SubmitFinal($"Đồ án của {entry.Student.FullName}",
-                new FileRef("bao-cao-cuoi.pdf", "application/pdf", 2_000_000, $"dev/{entry.Student.StudentCode}.pdf"),
-                Day(-1));
+            // Lưu PDF thật qua kho tệp riêng để tải báo cáo được trên Swagger.
+            await using var content = new MemoryStream(SamplePdf($"Bao cao cuoi {entry.Student.StudentCode}"));
+            var file = await files.StageAsync(new Upload("bao-cao-cuoi.pdf", "application/pdf", content),
+                round.MaxPdfBytes, pdfOnly: true, CancellationToken.None);
+            thesis.SubmitFinal($"Đồ án của {entry.Student.FullName}", file, Day(-1));
         }
 
         db.Rounds.Add(round);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         Console.WriteLine($"Đã tạo dữ liệu mẫu. Mã đợt: {round.Id}");
-        Console.WriteLine($"Mật khẩu mọi tài khoản: {Password}");
-        foreach (var (user, email) in logins) Console.WriteLine($"  {email,-28} {user.FullName}");
+        foreach (var (user, email) in users.Zip(Emails)) Console.WriteLine($"  {email,-28} {user.FullName}");
+    }
+
+    private static void Check(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
+    }
+
+    // PDF một trang hợp lệ; font Helvetica chuẩn không có dấu tiếng Việt nên nội dung viết không dấu.
+    private static byte[] SamplePdf(string text)
+    {
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var page = builder.AddPage(PageSize.A4);
+        page.AddText(text, 14, new PdfPoint(50, 780), font);
+        return builder.Build();
     }
 }
