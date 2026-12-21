@@ -7,7 +7,40 @@ namespace ThesisManagement.UnitTests;
 
 public sealed class ReminderTests
 {
+    [Fact]
+    public void CustomScheduleControlsHorizonAndReminderWindows()
+    {
+        var schedule = new ReminderSchedule([5, 2]);
+        var now = DateTimeOffset.UnixEpoch;
+        Assert.Equal(5, new ReminderPlanner([], schedule).Horizon);
+        Assert.Equal(5, schedule.DaysBefore(now.AddDays(5), now));
+        Assert.Null(schedule.DaysBefore(now.AddDays(3), now));
+        Assert.Equal(2, schedule.DaysBefore(now.AddDays(2), now));
+    }
+
+    [Fact]
+    public void InvalidScheduleIsRejected()
+    {
+        Assert.Throws<ArgumentException>(() => new ReminderSchedule([]));
+        Assert.Throws<ArgumentException>(() => new ReminderSchedule([0, 1]));
+    }
+
+    [Fact]
+    public void DuplicateDaysAndChangesToInputDoNotAlterTheSchedule()
+    {
+        int[] input = [2, 2, 5];
+        var schedule = new ReminderSchedule(input);
+        input[2] = 1;
+        Assert.Equal(5, schedule.Horizon);
+        Assert.Null(schedule.DaysBefore(DateTimeOffset.UnixEpoch.AddDays(1), DateTimeOffset.UnixEpoch));
+        Assert.Throws<ArgumentException>(() => new ReminderSchedule([-1]));
+        Assert.Throws<ArgumentException>(() => new ReminderSchedule([int.MaxValue]));
+    }
+
     [Theory]
+    [InlineData(49, 3)]
+    [InlineData(25, null)]
+    [InlineData(1, 1)]
     [InlineData(73, null)]
     [InlineData(72, 3)]
     [InlineData(48, null)]

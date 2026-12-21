@@ -23,6 +23,8 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IProgressRepository, ProgressRepository>();
     builder.Services.AddScoped<IReviewerRooms, ReviewerRooms>();
     builder.Services.AddScoped<ProgressPublisher>();
+    var days = builder.Configuration.GetSection("ReminderDays").Get<int[]>();
+    builder.Services.AddSingleton(days is null ? ReminderSchedule.Default : new ReminderSchedule(days));
     builder.Services.AddScoped<ReminderPlanner>();
     builder.Services.AddScoped<IReminderJob, ReminderJob>();
     builder.Services.AddHostedService<ReminderWorker>();

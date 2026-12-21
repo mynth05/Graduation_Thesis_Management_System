@@ -12,7 +12,8 @@ public sealed class ReminderJob(ThesisDbContext db, TimeProvider clock, Reminder
     public async Task<int> RunAsync(CancellationToken token)
     {
         var now = clock.GetUtcNow();
-        var cutoff = now.AddDays(3);
+        var cutoff = planner.Horizon > (DateTimeOffset.MaxValue - now).TotalDays
+            ? DateTimeOffset.MaxValue : now.AddDays(planner.Horizon);
         var ids = await db.Rounds.Where(r => r.OpenedAt <= now &&
             r.Milestones.Any(m => m.At > now && m.At <= cutoff)).Select(r => r.Id).ToListAsync(token);
         var total = 0;
