@@ -60,11 +60,17 @@ public sealed class Thesis : Entity
         _status = ThesisStatus.Eligible;
     }
 
+    public const int MaxIneligibilityReasonLength = 1000;
+
+    // Quyết định khóa bản báo cáo cuối hiện tại: sau đó sinh viên không nộp lại được
+    // (SubmitFinal chỉ nhận khi trạng thái là InProgress hoặc FinalSubmitted).
     public void RejectEligibility(string reason, DateTimeOffset now)
     {
         Round.RequireOpen(now);
         Ensure(Status == ThesisStatus.FinalSubmitted && now >= OfficialReport?.SubmittedAt, "Final report required.");
-        IneligibilityReason = Required(reason);
+        var trimmed = Required(reason);
+        if (trimmed.Length > MaxIneligibilityReasonLength) throw new ArgumentException("Reason too long.");
+        IneligibilityReason = trimmed;
         IneligibleAt = now;
         _status = ThesisStatus.NotEligible;
     }
