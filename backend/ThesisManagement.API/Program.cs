@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Grading;
 using ThesisManagement.Application.Committees;
 using ThesisManagement.Application.PeerReview;
 using ThesisManagement.Application.Progress;
@@ -60,7 +61,14 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<ICommitteeObserver, CommitteeAudit>();
     builder.Services.AddScoped<CommitteePublisher>();
     builder.Services.AddScoped<CommitteeService>();
-
+    // Strategy tổng hợp điểm hội đồng; đổi sang MedianOfThreeSheets nếu khoa quy định lấy trung vị.
+    builder.Services.AddSingleton<ThesisManagement.Domain.Entities.IDefenseScoreStrategy,
+        ThesisManagement.Domain.Entities.AverageOfThreeSheets>();
+    builder.Services.AddScoped<GradingRepository>();
+    builder.Services.AddScoped<IGradingRepository>(sp => sp.GetRequiredService<GradingRepository>());
+    builder.Services.AddScoped<IGradingJournal>(sp => sp.GetRequiredService<GradingRepository>());
+    builder.Services.AddScoped<GradingService>();
+    
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
     builder.Services.AddSingleton(options);
