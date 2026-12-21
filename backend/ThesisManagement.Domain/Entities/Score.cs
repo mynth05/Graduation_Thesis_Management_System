@@ -23,6 +23,7 @@ public abstract class Score : Entity
 
     internal void ApplyCorrection(decimal value) => Value = Normalize(value);
 
+    // UC14 bước 3, O1: thang 0–10, làm tròn đến 0,1.
     internal static decimal Normalize(decimal value)
     {
         if (value is < 0 or > 10) throw new ArgumentOutOfRangeException(nameof(value));
@@ -59,11 +60,29 @@ public sealed class ReviewerScore : Score
 
 public sealed class DefenseScoreSheet : Score
 {
+    public const int MaxCommentLength = 2000;
+
     private DefenseScoreSheet() { }
 
     public DefenseScoreSheet(Lecturer examiner, decimal value) : base(examiner, value) { }
 
+    // UC14 bước 2: phiếu điểm bảo vệ kèm nhận xét.
+    public DefenseScoreSheet(Lecturer examiner, decimal value, string comment) : base(examiner, value) =>
+        Comment = Checked(comment);
+
+    public string? Comment { get; private set; }
     public override ScoreType Type => ScoreType.Defense;
+
+    // Tiền điều kiện (2): chỉ chấm khi buổi bảo vệ đã diễn ra xong.
     internal override bool CanGrade(Thesis thesis, DateTimeOffset now) =>
-        thesis.Committee is { } panel && panel.Contains(Examiner) && now >= panel.Start;
+        thesis.Committee is { } panel && panel.Contains(Examiner) && now >= panel.End;
+
+    internal void Remark(string? comment) => Comment = Checked(comment);
+
+    private static string Checked(string? comment)
+    {
+        var text = Required(comment ?? "");
+        if (text.Length > MaxCommentLength) throw new ArgumentException("Comment too long.");
+        return text;
+    }
 }
