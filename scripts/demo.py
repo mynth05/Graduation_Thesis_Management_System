@@ -17,7 +17,7 @@ os.chdir(root)
 test = "--test" in sys.argv
 openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
 sp.run(["node", "frontend/assets.mjs"], check=True)
-sp.run(["dotnet", "build", "backend", "-v:q"], check=True)
+sp.run(["dotnet", "build", "backend/ThesisManagement.API", "-v:q"], check=True)
 with tempfile.TemporaryDirectory(prefix="gtms-") as folder:
     work = Path(folder)
     with socket.socket() as sock:

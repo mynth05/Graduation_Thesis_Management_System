@@ -71,6 +71,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Quản lý đồ án v1"));
 }
 
+app.UseWebSockets();
 app.UseAuthentication();
 app.UseAuthorization();
 

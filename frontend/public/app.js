@@ -1,3 +1,5 @@
+import {progress} from './progress.js';
+import {chat,connect} from './chat.js';
 import {rounds,credits} from './rounds.js';
 import {register,review} from './registration.js';
 import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,notify,pill,select,state as s} from './ui.js';
@@ -8,6 +10,10 @@ const routes={
  review:['Duyệt đăng ký','inbox',review,['Lecturer']],
  rounds:['Quản lý đợt','calendar3',rounds,['Admin']],
  credits:['Điều kiện tín chỉ','journal-check',credits,['Admin']],
+ progress:['Tiến độ','clipboard-data',progress,['Student','Lecturer']],
+ final:['Báo cáo cuối','file-pdf',progress,['Student','Lecturer']],
+ results:['Nhận xét & kết quả','award',progress,['Student']],
+ chat:['Trao đổi','chat-dots',chat,['Student','Lecturer']],
  notices:['Thông báo','bell',notices]
 };
 let expiry,revision=0;
@@ -42,6 +48,7 @@ async function boot(){
   <div><b>${esc(s.user.fullName)}</b><small>${roles[s.role]}</small></div></div></header><main id="page"></main></div>`;
   $('.logout').onclick=logout;$('#menu').onclick=()=>document.body.classList.add('open');
   $('#shade').onclick=$('nav').onclick=()=>document.body.classList.remove('open');
+  if(s.role!=='Admin')connect();
   await render();
  }catch(err){logout();notify(err.message,true)}
 }
