@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Progress;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
@@ -28,7 +29,7 @@ public interface IReviewAssignmentRepository
 
 // UC10: quản trị phân công giảng viên phản biện cho đồ án đủ điều kiện bảo vệ.
 public sealed class ReviewAssignmentService(IReviewAssignmentRepository repository, ICurrentUser current,
-    TimeProvider clock, ReviewAssignmentPublisher publisher)
+    TimeProvider clock, IReviewerRooms rooms, ReviewAssignmentPublisher publisher)
 {
     public async Task<ReviewCandidateDto[]> WaitingAsync(Guid roundId, CancellationToken token)
     {
@@ -54,11 +55,12 @@ public sealed class ReviewAssignmentService(IReviewAssignmentRepository reposito
             var now = clock.GetUtcNow();
             // Domain kiểm tra: đủ điều kiện bảo vệ, chưa có phản biện, khác GVHD, còn hạn phản biện.
             var assignment = thesis.AssignReviewer(reviewer, now);
-            var chat = thesis.OpenReviewerChat(now);
+            // Tạo box chat SV–GVPB qua hợp đồng của phân hệ tiến độ, trong cùng giao dịch.
+            var chatId = rooms.Open(thesis);
             publisher.Publish(new ReviewAssignedEvent(thesis.Id, admin.Id, reviewer.Id, thesis.Student.Id,
                 thesis.Student.FullName, reviewer.FullName, now));
             return new ReviewAssignmentDto(thesis.Id, assignment.Id, reviewer.Id, reviewer.FullName,
-                chat.Id, thesis.Status, assignment.AssignedAt);
+                chatId, thesis.Status, assignment.AssignedAt);
         }, token);
     }
 

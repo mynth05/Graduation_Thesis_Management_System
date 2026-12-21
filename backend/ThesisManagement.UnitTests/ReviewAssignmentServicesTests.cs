@@ -3,6 +3,7 @@ using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
 using ThesisManagement.Domain.ValueObjects;
+using ThesisManagement.Application.Progress;
 
 namespace ThesisManagement.UnitTests;
 
@@ -59,9 +60,12 @@ public sealed class ReviewAssignmentServiceTests
         _repository = new FakeRepository(_thesis, [_supervisor, _reviewer, _otherReviewer]);
     }
 
-    private ReviewAssignmentService ServiceFor(User actor, DateTimeOffset? now = null) =>
-        new(_repository, new CurrentUser(actor), new FixedClock(now ?? AssignTime),
+    private ReviewAssignmentService ServiceFor(User actor, DateTimeOffset? now = null)
+    {
+        var clock = new FixedClock(now ?? AssignTime);
+        return new(_repository, new CurrentUser(actor), clock, new ReviewerRooms(clock),
             new ReviewAssignmentPublisher([new ReviewAssignmentAudit(_journal), new ReviewAssignmentAlerts(_journal)]));
+    }
 
     [Fact]
     public async Task AdminAssignsReviewerOpensChatAndNotifiesReviewerAndStudent()
