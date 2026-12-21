@@ -79,6 +79,14 @@ try{
  await student.setInputFiles('#submitfinal input[type=file]',{name:'final.pdf',mimeType:'application/pdf',buffer:pdf});
  await student.click('#submitfinal button');
  await student.waitForSelector('[data-download]');
+ await student.setViewportSize({width:390,height:844});
+ await student.fill('#submitfinal [name=title]','Đề tài cập nhật');
+ await student.setInputFiles('#submitfinal input[type=file]',{name:'new.pdf',mimeType:'application/pdf',buffer:pdf});
+ await student.click('#submitfinal button');
+ await student.getByText('Phiên bản 2',{exact:true}).waitFor();
+ assert.equal(await student.locator('[data-download]').count(),2);
+ assert.ok(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await student.setViewportSize({width:1360,height:900});
  await go(student,'notices');
  const firstNotice=await student.locator('[data-read]').first().getAttribute('data-read');
  await student.locator('[data-read]').first().click();

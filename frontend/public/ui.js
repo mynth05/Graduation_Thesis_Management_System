@@ -21,12 +21,14 @@ export async function api(path,method='GET',data,download=false){
  const headers={};if(state.token)headers.Authorization='Bearer '+state.token;
  const form=data instanceof FormData;
  if(data&&!form)headers['Content-Type']='application/json';
- const res=await fetch('/api/'+path,{method,headers,body:form?data:JSON.stringify(data),cache:'no-store'});
+ const res=await fetch('/api/'+path,{method,headers,body:form?data:JSON.stringify(data),cache:'no-store'}).catch(()=>{throw Error('Không kết nối được máy chủ. Vui lòng thử lại.')});
  if(res.ok&&download)return res.blob();
  const result=await res.json().catch(()=>null);
  if(res.ok)return result;
  if(res.status===401&&state.token){state.logout();throw Error('Phiên đã hết hạn. Vui lòng đăng nhập lại.')}
  const rows=Array.isArray(result?.errors)?result.errors.map(e=>`Dòng ${e.line} – ${e.message}`).join(' '):null;
+ if(res.status>=500)throw Error('Máy chủ gặp lỗi. Vui lòng thử lại sau.');
+ if(res.status===400&&result?.errors&&!rows)throw Error('Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường đã nhập.');
  throw Error(rows||({401:'Email hoặc mật khẩu không hợp lệ, hoặc tài khoản đang bị khóa.',403:'Bạn không có quyền truy cập.',413:'Tệp vượt dung lượng cho phép.'})[res.status]||result?.title||'Không thể thực hiện yêu cầu.');
 }
 export function bind(selector,action){
