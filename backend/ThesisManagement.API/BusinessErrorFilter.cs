@@ -39,6 +39,9 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Published review required." } => (409, "Đồ án chưa có đánh giá phản biện được công bố hoặc đã được xếp hội đồng."),
             InvalidOperationException { Message: "Score entry closed." } => (409, "Đã hết hạn nhập điểm hoặc kết quả đã công bố; chỉ quản trị được chỉnh sửa."),
             InvalidOperationException { Message: "Score locked or unauthorized." } => (409, "Chưa đến thời điểm nhập loại điểm này hoặc điểm đã bị khóa."),
+            InvalidOperationException { Message: "Publication too early." } => (409, "Chưa hết hạn nhập điểm hoặc buổi bảo vệ chưa kết thúc."),
+            InvalidOperationException { Message: "Unpublished result." } => (409, "Kết quả chưa được công bố."),
+            InvalidOperationException { Message: "Unknown score." } => (404, "Không tìm thấy điểm cần hiệu chỉnh."),
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };

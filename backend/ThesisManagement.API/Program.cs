@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Results;
 using ThesisManagement.Application.Grading;
 using ThesisManagement.Application.Committees;
 using ThesisManagement.Application.PeerReview;
@@ -68,7 +69,15 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IGradingRepository>(sp => sp.GetRequiredService<GradingRepository>());
     builder.Services.AddScoped<IGradingJournal>(sp => sp.GetRequiredService<GradingRepository>());
     builder.Services.AddScoped<GradingService>();
-    
+    // Bước 3: trọng số đọc từ tệp cấu hình; tổng khác 1 thì không khởi động.
+    var weights = builder.Configuration.GetSection("Grading:Weights").Get<WeightOptions>()
+        ?? throw new InvalidOperationException("Cần cấu hình Grading:Weights.");
+    builder.Services.AddSingleton(new ThesisManagement.Domain.ValueObjects.ScoreWeights(
+        weights.Supervisor, weights.Reviewer, weights.Defense));
+    builder.Services.AddScoped<ResultRepository>();
+    builder.Services.AddScoped<IResultRepository>(sp => sp.GetRequiredService<ResultRepository>());
+    builder.Services.AddScoped<IResultJournal>(sp => sp.GetRequiredService<ResultRepository>());
+    builder.Services.AddScoped<ResultService>();
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
     builder.Services.AddSingleton(options);
