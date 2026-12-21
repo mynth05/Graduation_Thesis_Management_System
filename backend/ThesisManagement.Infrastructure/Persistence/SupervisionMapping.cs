@@ -38,7 +38,8 @@ internal sealed class SupervisionMapping : IEntityTypeConfiguration<SupervisionR
         b.Ignore(x => x.ReviewerChat);
         b.Ignore(x => x.OfficialReport);
         // Ánh xạ phân hệ phản biện, hội đồng và điểm sẽ được tích hợp riêng.
-        b.Ignore(x => x.Review);
+        b.HasOne(x => x.Review).WithOne().HasForeignKey<ReviewAssignment>("ThesisId").IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.Committee);
         b.Ignore(x => x.Result);
     }

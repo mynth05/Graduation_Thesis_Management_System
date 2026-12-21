@@ -291,6 +291,38 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("ProgressStages", (string)null);
                 });
 
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("EvaluatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.HasIndex("RoundId");
+
+                    b.HasIndex("ThesisId")
+                        .IsUnique();
+
+                    b.ToTable("ReviewAssignments", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.StudentRound", b =>
                 {
                     b.Property<Guid>("Id")
@@ -623,6 +655,34 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ReviewAssignmentJournalEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.HasIndex("ThesisId", "At");
+
+                    b.ToTable("ReviewAssignmentJournal", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.RosterEntry", b =>
                 {
                     b.Property<Guid>("AdminId")
@@ -824,6 +884,31 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("_thesis");
                 });
 
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewAssignment", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Lecturer", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.ThesisRound", "_round")
+                        .WithMany()
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Thesis", null)
+                        .WithOne("Review")
+                        .HasForeignKey("ThesisManagement.Domain.Entities.ReviewAssignment", "ThesisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reviewer");
+
+                    b.Navigation("_round");
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.StudentRound", b =>
                 {
                     b.HasOne("ThesisManagement.Domain.Entities.ThesisRound", "Round")
@@ -991,6 +1076,27 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ReviewAssignmentJournalEntry", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Admin", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Lecturer", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Thesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.RosterEntry", b =>
                 {
                     b.HasOne("ThesisManagement.Domain.Entities.Admin", null)
@@ -1050,6 +1156,8 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("Progress");
 
                     b.Navigation("Reports");
+
+                    b.Navigation("Review");
 
                     b.Navigation("_chats");
                 });
