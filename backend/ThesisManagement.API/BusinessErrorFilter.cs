@@ -31,6 +31,12 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Review deadline passed." } => (409, "Đã hết hạn phản biện."),
             InvalidOperationException { Message: "Evaluation incomplete." } => (409, "Cần nhập đủ ưu điểm, hạn chế và câu hỏi trước khi công bố."),
             InvalidOperationException { Message: "Published review." } => (409, "Đánh giá phản biện đã công bố và bị khóa."),
+            InvalidOperationException { Message: "Invalid committee roster." } => (409, "Hội đồng cần đủ 3 giảng viên khác nhau: chủ tịch, thư ký, ủy viên."),
+            InvalidOperationException { Message: "Supervisor in committee." } => (409, "Giảng viên hướng dẫn của đồ án không được nằm trong hội đồng."),
+            InvalidOperationException { Message: "Committee schedule conflict." } => (409, "Giảng viên đã thuộc hội đồng khác cùng khung giờ."),
+            InvalidOperationException { Message: "Outside defense period." } => (409, "Khung giờ phải sau hạn phản biện, trước hạn nhập điểm và chưa diễn ra."),
+            InvalidOperationException { Message: "Defense started." } => (409, "Buổi bảo vệ đã bắt đầu, không sửa được thành viên."),
+            InvalidOperationException { Message: "Published review required." } => (409, "Đồ án chưa có đánh giá phản biện được công bố hoặc đã được xếp hội đồng."),
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };

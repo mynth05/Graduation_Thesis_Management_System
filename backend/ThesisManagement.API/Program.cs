@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Committees;
 using ThesisManagement.Application.PeerReview;
 using ThesisManagement.Application.Progress;
 using ThesisManagement.Application.Supervision;
@@ -52,7 +53,14 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IReviewEvaluationObserver, ReviewEvaluationAudit>();
     builder.Services.AddScoped<ReviewEvaluationPublisher>();
     builder.Services.AddScoped<ReviewEvaluationService>();
-    
+    builder.Services.AddScoped<CommitteeRepository>();
+    builder.Services.AddScoped<ICommitteeRepository>(sp => sp.GetRequiredService<CommitteeRepository>());
+    builder.Services.AddScoped<ICommitteeJournal>(sp => sp.GetRequiredService<CommitteeRepository>());
+    builder.Services.AddScoped<ICommitteeObserver, CommitteeAlerts>();
+    builder.Services.AddScoped<ICommitteeObserver, CommitteeAudit>();
+    builder.Services.AddScoped<CommitteePublisher>();
+    builder.Services.AddScoped<CommitteeService>();
+
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
     builder.Services.AddSingleton(options);
