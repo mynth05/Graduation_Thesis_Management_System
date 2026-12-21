@@ -500,3 +500,6 @@ credentials.json
 *.pem
 *.key
 *.p12
+
+# MySQL, TLS và bản chạy demo tạm
+/.local-demo/

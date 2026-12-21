@@ -1,5 +1,6 @@
 """Chạy MySQL và Kestrel tạm trên loopback, không kết nối dịch vụ MySQL đang dùng."""
 import base64
+import json
 import os
 from pathlib import Path
 import secrets
@@ -14,12 +15,60 @@ import urllib.request
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
-test = "--test" in sys.argv
+# Chỉ thay đổi môi trường của tiến trình này và các tiến trình con.
+scratch = root / ".local-demo"
+scratch.mkdir(exist_ok=True)
+stop = scratch / "stop"
+if "--stop" in sys.argv:
+    stop.touch()
+    sys.exit(0)
+
+for name in ("TEMP", "TMP", "TMPDIR"):
+    os.environ[name] = str(scratch)
+tempfile.tempdir = str(scratch)
+required = json.loads((root / "global.json").read_text(encoding="utf-8-sig"))["sdk"]["version"]
+candidates = [Path(r"D:\DevTools\dotnet\dotnet.exe")]
+if os.environ.get("DOTNET_ROOT"):
+    candidates.append(Path(os.environ["DOTNET_ROOT"]) / "dotnet.exe")
+if shutil.which("dotnet"):
+    candidates.append(Path(shutil.which("dotnet")))
+for exe in candidates:
+    if not exe.is_file():
+        continue
+    result = sp.run([exe, "--version"], capture_output=True, text=True)
+    if result.returncode == 0 and result.stdout.strip() == required:
+        os.environ["DOTNET_ROOT"] = str(exe.parent)
+        os.environ["PATH"] = str(exe.parent) + os.pathsep + os.environ["PATH"]
+        print(f"SDK {required} · {exe}", flush=True)
+        break
+else:
+    sys.exit(f"Cần SDK {required} theo global.json. Hãy kiểm tra DOTNET_ROOT.")
+packages = Path(r"D:\DevTools\NuGet\packages")
+if packages.is_dir():
+    os.environ["NUGET_PACKAGES"] = str(packages)
+
+verify = "--verify" in sys.argv
+test = "--test" in sys.argv or verify
+if not (root / "frontend/node_modules/bootstrap").exists():
+    sys.exit("Chạy npm.cmd ci --prefix frontend --ignore-scripts trước khi mở demo.")
+with socket.socket() as probe:
+    try:
+        probe.bind(("127.0.0.1", 7259))
+    except OSError:
+        sys.exit("Cổng 7259 đang bận. Dừng phiên demo cũ trước khi chạy.")
+if not test:
+    stop.unlink(missing_ok=True)
 openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
 sp.run(["node", "frontend/assets.mjs"], check=True)
-sp.run(["dotnet", "build", "backend/ThesisManagement.API", "-v:q"], check=True)
-with tempfile.TemporaryDirectory(prefix="gtms-") as folder:
+with tempfile.TemporaryDirectory(prefix="gtms-", dir=scratch) as folder:
     work = Path(folder)
+    output = work / "api"
+    if verify:
+        sp.run([exe, "build", "backend", "-v:q"], check=True)
+        design = dict(os.environ, ConnectionStrings__Thesis="Server=127.0.0.1;Database=gtms_design;SslMode=Required")
+        sp.run([exe, "ef", "migrations", "has-pending-model-changes", "--no-build",
+                "--project", "ThesisManagement.Infrastructure"], cwd=root / "backend", env=design, check=True)
+    sp.run([exe, "build", "backend/ThesisManagement.API", "-o", output, "-v:q"], check=True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -58,6 +107,10 @@ with tempfile.TemporaryDirectory(prefix="gtms-") as folder:
             else:
                 raise RuntimeError("MySQL demo chưa sẵn sàng.")
             init.unlink()
+            if verify:
+                connection = f"Server=127.0.0.1;Port={port};User ID=root;Password={secret};SslMode=Required;Pooling=false"
+                sp.run([exe, "test", "backend", "--no-build"], check=True,
+                       env=dict(os.environ, THESIS_TEST_MYSQL=connection))
             url = "https://localhost:7259"
             app = dict(os.environ, ASPNETCORE_ENVIRONMENT="Development", DOTNET_ENVIRONMENT="Development",
                        ASPNETCORE_URLS=url, Kestrel__Certificates__Default__Path=str(cert),
@@ -67,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="gtms-") as folder:
                        Authentication__AllowedEmailDomains__0="campus.test", Rounds__DefaultCapacity="5",
                        Jwt__SigningKey=base64.b64encode(secrets.token_bytes(32)).decode(),
                        GTMS_DEMO_PASSWORD=password, Logging__LogLevel__Default="Warning")
-            server = sp.Popen(["dotnet", "bin/Debug/net10.0/ThesisManagement.API.dll", "--demo-local"],
+            server = sp.Popen([exe, output / "ThesisManagement.API.dll", "--demo-local"],
                               cwd=root / "backend/ThesisManagement.API", env=app)
             context = ssl.create_default_context(cafile=str(cert))
             for _ in range(60):
@@ -87,7 +140,9 @@ with tempfile.TemporaryDirectory(prefix="gtms-") as folder:
             else:
                 print(url, "student@campus.test, lecturer@campus.test, admin@campus.test")
                 print("Mật khẩu tạm cho bản demo trên máy này", password, flush=True)
-                server.wait()
+                while server.poll() is None and not stop.exists():
+                    time.sleep(1)
+                stop.unlink(missing_ok=True)
         except KeyboardInterrupt:
             pass
         finally:
