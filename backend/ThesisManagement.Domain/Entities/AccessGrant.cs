@@ -33,6 +33,17 @@ public sealed class AccessGrant : Entity
             thesis.Progress.All(p => p.IsPublished), "Dossier incomplete.");
         return new AccessGrant(assignment!.Reviewer.Id, thesis.Id, AccessScope.Review, now);
     }
+    
+    // UC22 (include trong UC13): thành viên hội đồng xem hồ sơ và đánh giá phản biện đã công bố của đồ án được xếp.
+    public static AccessGrant ForCommittee(Thesis thesis, Lecturer member, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(thesis);
+        ArgumentNullException.ThrowIfNull(member);
+        Ensure(thesis.Status == ThesisStatus.Scheduled && thesis.Committee is { } committee &&
+            committee.Contains(member), "Committee assignment required.");
+        Ensure(thesis.Review?.Evaluation?.IsPublished == true, "Published review required.");
+        return new AccessGrant(member.Id, thesis.Id, AccessScope.Committee, now);
+    }
 
     public void Revoke(DateTimeOffset now)
     {
