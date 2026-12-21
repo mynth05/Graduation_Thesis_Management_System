@@ -5,7 +5,15 @@ using ThesisManagement.Domain.Enums;
 namespace ThesisManagement.Application.Defense;
 
 public sealed record DefenseCandidateDto(Guid ThesisId, Guid StudentId, string StudentCode, string StudentName,
-    string? Title, DateTimeOffset? SubmittedAt, ThesisStatus Status, DateTimeOffset? DecidedAt, string? Reason);
+    string? Title, DateTimeOffset? SubmittedAt, ThesisStatus Status, DateTimeOffset? DecidedAt, string? Reason,
+    int? ReportVersion);
+
+// Sinh viên đã nộp phiên bản mới sau khi giảng viên mở hồ sơ: quyết định phải dựa trên bản mới nhất.
+public sealed class ReportChangedException(Guid thesisId)
+    : Exception("Báo cáo cuối đã có phiên bản mới. Hãy tải lại trước khi quyết định.")
+{
+    public Guid ThesisId { get; } = thesisId;
+}
 
 public interface IDefenseRepository
 {
@@ -37,13 +45,15 @@ public sealed class DefenseEligibilityService(IDefenseRepository repository, ICu
             .OrderBy(t => t.OfficialReport?.SubmittedAt).Select(Describe).ToArray();
     }
 
-    public Task<DefenseCandidateDto> ApproveAsync(Guid thesisId, CancellationToken token) =>
-        DecideAsync(thesisId, (thesis, now) => thesis.ConfirmEligibility(now), token);
+    // reportVersion: phiên bản báo cáo cuối giảng viên đã xem.
+    public Task<DefenseCandidateDto> ApproveAsync(Guid thesisId, int reportVersion, CancellationToken token) =>
+        DecideAsync(thesisId, reportVersion, (thesis, now) => thesis.ConfirmEligibility(now), token);
 
-    public Task<DefenseCandidateDto> RejectAsync(Guid thesisId, string reason, CancellationToken token) =>
-        DecideAsync(thesisId, (thesis, now) => thesis.RejectEligibility(reason, now), token);
+    public Task<DefenseCandidateDto> RejectAsync(Guid thesisId, string reason, int reportVersion,
+        CancellationToken token) =>
+        DecideAsync(thesisId, reportVersion, (thesis, now) => thesis.RejectEligibility(reason, now), token);
 
-    private async Task<DefenseCandidateDto> DecideAsync(Guid thesisId,
+    private async Task<DefenseCandidateDto> DecideAsync(Guid thesisId, int reportVersion,
         Action<Thesis, DateTimeOffset> decide, CancellationToken token)
     {
         var lecturer = Lecturer();
@@ -51,6 +61,7 @@ public sealed class DefenseEligibilityService(IDefenseRepository repository, ICu
         return await repository.ChangeAsync(thesisId, lecturer.Id, thesis =>
         {
             if (thesis.Supervisor.Id != lecturer.Id) throw new KeyNotFoundException();
+            if (thesis.OfficialReport?.Version != reportVersion) throw new ReportChangedException(thesis.Id);
             var now = clock.GetUtcNow();
             decide(thesis, now);
             publisher.Publish(new DefenseEvent(thesis.Id, lecturer.Id, thesis.Student.Id, admins,
@@ -63,5 +74,5 @@ public sealed class DefenseEligibilityService(IDefenseRepository repository, ICu
         new(thesis.Id, thesis.Student.Id, thesis.Student.StudentCode, thesis.Student.FullName,
             thesis.OfficialReport?.Title, thesis.OfficialReport?.SubmittedAt, thesis.Status,
             thesis.Status == ThesisStatus.NotEligible ? thesis.IneligibleAt : thesis.EligibleAt,
-            thesis.IneligibilityReason);
+            thesis.IneligibilityReason, thesis.OfficialReport?.Version);
 }

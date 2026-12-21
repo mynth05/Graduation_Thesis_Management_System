@@ -19,6 +19,7 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             KeyNotFoundException => (404, "Không tìm thấy dữ liệu trong phạm vi truy cập."),
             ArgumentException => (400, "Dữ liệu không hợp lệ."),
             RoundConcurrencyException ex => (409, ex.Message),
+            ThesisManagement.Application.Defense.ReportChangedException ex => (409, ex.Message),
             InvalidOperationException { Message: "Quota exhausted." } => (409, "Giảng viên đã hết hạn mức."),
             InvalidOperationException { Message: "Registration closed." } => (409, "Ngoài thời gian đăng ký."),
             InvalidOperationException { Message: "Missing or excess credits." } => (409, "Chưa đủ điều kiện tín chỉ."),

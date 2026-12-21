@@ -77,9 +77,15 @@ public sealed class DefenseRepository(ThesisDbContext db) : IDefenseRepository, 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         try
         {
-            // Khóa dòng đồ án để hai quyết định gửi cùng lúc không ghi đè nhau.
-            await db.Database.SqlQuery<Guid>($"SELECT Id FROM Theses WHERE Id = {thesisId} FOR UPDATE")
+            // Khóa cùng dòng Rounds như ProgressRepository (UC08): nộp lại và quyết định chạy tuần tự,
+            // hai quyết định gửi cùng lúc cũng không ghi đè nhau.
+            var roundId = await db.Set<Thesis>()
+                .Where(t => t.Id == thesisId && t.Supervisor.Id == lecturerId)
+                .Select(t => t.Round.Id).SingleOrDefaultAsync(token);
+            if (roundId == Guid.Empty) throw new KeyNotFoundException();
+            await db.Database.SqlQuery<Guid>($"SELECT Id FROM Rounds WHERE Id = {roundId} FOR UPDATE")
                 .ToListAsync(token);
+            // Đọc lại đồ án sau khi giữ khóa để thấy phiên bản báo cáo mới nhất.
             var thesis = await Theses.SingleOrDefaultAsync(t => t.Id == thesisId && t.Supervisor.Id == lecturerId, token)
                 ?? throw new KeyNotFoundException();
             var result = change(thesis);

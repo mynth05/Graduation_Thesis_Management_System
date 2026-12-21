@@ -61,7 +61,7 @@ public sealed class DefenseEligibilityServiceTests
     [Fact]
     public async Task SupervisorApprovesAndStudentAndAdminAreNotified()
     {
-        var result = await ServiceFor(_supervisor).ApproveAsync(_thesis.Id, CancellationToken.None);
+        var result = await ServiceFor(_supervisor).ApproveAsync(_thesis.Id, 1, CancellationToken.None);
 
         Assert.Equal(ThesisStatus.Eligible, result.Status);
         Assert.Equal(Day(4), result.DecidedAt);
@@ -73,7 +73,7 @@ public sealed class DefenseEligibilityServiceTests
     public async Task SupervisorRejectsWithReasonAndReasonReachesStudent()
     {
         var result = await ServiceFor(_supervisor)
-            .RejectAsync(_thesis.Id, "Chưa có kết quả thực nghiệm", CancellationToken.None);
+            .RejectAsync(_thesis.Id, "Chưa có kết quả thực nghiệm", 1, CancellationToken.None);
 
         Assert.Equal(ThesisStatus.NotEligible, result.Status);
         Assert.Equal("Chưa có kết quả thực nghiệm", result.Reason);
@@ -85,7 +85,7 @@ public sealed class DefenseEligibilityServiceTests
     public async Task OtherLecturerCannotDecide()
     {
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-            ServiceFor(_otherLecturer).ApproveAsync(_thesis.Id, CancellationToken.None));
+            ServiceFor(_otherLecturer).ApproveAsync(_thesis.Id, 1, CancellationToken.None));
         Assert.Equal(ThesisStatus.FinalSubmitted, _thesis.Status);
         Assert.Empty(_journal.Alerts);
     }
@@ -94,7 +94,7 @@ public sealed class DefenseEligibilityServiceTests
     public async Task StudentCannotDecide()
     {
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            ServiceFor(_thesis.Student).ApproveAsync(_thesis.Id, CancellationToken.None));
+            ServiceFor(_thesis.Student).ApproveAsync(_thesis.Id, 1, CancellationToken.None));
     }
 
     [Fact]
@@ -104,8 +104,18 @@ public sealed class DefenseEligibilityServiceTests
         var waiting = await service.WaitingAsync(_round.Id, CancellationToken.None);
         Assert.Equal(_thesis.Id, Assert.Single(waiting).ThesisId);
 
-        await service.ApproveAsync(_thesis.Id, CancellationToken.None);
+        await service.ApproveAsync(_thesis.Id, 1, CancellationToken.None);
         Assert.Empty(await service.WaitingAsync(_round.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task OutdatedReportVersionIsRejectedWithoutDecision()
+    {
+        await Assert.ThrowsAsync<ReportChangedException>(() =>
+            ServiceFor(_supervisor).ApproveAsync(_thesis.Id, 2, CancellationToken.None));
+        Assert.Equal(ThesisStatus.FinalSubmitted, _thesis.Status);
+        Assert.Empty(_journal.Entries);
+        Assert.Empty(_journal.Alerts);
     }
 
     private sealed class CurrentUser(User user) : ICurrentUser
