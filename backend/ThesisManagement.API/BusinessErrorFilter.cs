@@ -14,6 +14,7 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             return;
         var (status, title) = context.Exception switch
         {
+            ThesisManagement.Application.Progress.UploadException => (400, "Tệp không hợp lệ hoặc vượt dung lượng."),
             UnauthorizedAccessException => (403, "Không có quyền truy cập."),
             KeyNotFoundException => (404, "Không tìm thấy dữ liệu trong phạm vi truy cập."),
             ArgumentException => (400, "Dữ liệu không hợp lệ."),
