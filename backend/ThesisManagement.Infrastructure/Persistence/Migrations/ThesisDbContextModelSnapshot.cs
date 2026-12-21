@@ -199,6 +199,29 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("ChatBoxes", (string)null);
                 });
 
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Committee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("End")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("Start")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoundId");
+
+                    b.HasIndex("Start", "End");
+
+                    b.ToTable("Committees", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.Department", b =>
                 {
                     b.Property<Guid>("Id")
@@ -551,6 +574,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid?>("CommitteeId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -576,6 +602,8 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .HasColumnName("Status");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CommitteeId");
 
                     b.HasIndex("EnrollmentId")
                         .IsUnique();
@@ -728,6 +756,39 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.CommitteeJournalEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("CommitteeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Members")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("CommitteeId", "At");
+
+                    b.ToTable("CommitteeJournal", (string)null);
                 });
 
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.FilePart", b =>
@@ -975,6 +1036,49 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("_thesis");
                 });
 
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Committee", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.ThesisRound", "Round")
+                        .WithMany()
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsMany("ThesisManagement.Domain.Entities.CommitteeMember", "Members", b1 =>
+                        {
+                            b1.Property<Guid>("CommitteeId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<string>("Role")
+                                .HasMaxLength(16)
+                                .HasColumnType("varchar(16)");
+
+                            b1.Property<Guid>("LecturerId")
+                                .HasColumnType("char(36)");
+
+                            b1.HasKey("CommitteeId", "Role");
+
+                            b1.HasIndex("LecturerId");
+
+                            b1.ToTable("CommitteeMembers", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("CommitteeId");
+
+                            b1.HasOne("ThesisManagement.Domain.Entities.Lecturer", "Lecturer")
+                                .WithMany()
+                                .HasForeignKey("LecturerId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.Navigation("Lecturer");
+                        });
+
+                    b.Navigation("Members");
+
+                    b.Navigation("Round");
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.Message", b =>
                 {
                     b.HasOne("ThesisManagement.Domain.Entities.ChatBox", null)
@@ -1186,6 +1290,11 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ThesisManagement.Domain.Entities.Thesis", b =>
                 {
+                    b.HasOne("ThesisManagement.Domain.Entities.Committee", "Committee")
+                        .WithMany()
+                        .HasForeignKey("CommitteeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ThesisManagement.Domain.Entities.StudentRound", null)
                         .WithOne("Thesis")
                         .HasForeignKey("ThesisManagement.Domain.Entities.Thesis", "EnrollmentId")
@@ -1209,6 +1318,8 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SupervisorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Committee");
 
                     b.Navigation("Round");
 
@@ -1249,6 +1360,21 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasOne("ThesisManagement.Domain.Entities.User", null)
                         .WithOne()
                         .HasForeignKey("ThesisManagement.Infrastructure.Authentication.IdentityAccount", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.CommitteeJournalEntry", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Admin", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Committee", null)
+                        .WithMany()
+                        .HasForeignKey("CommitteeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

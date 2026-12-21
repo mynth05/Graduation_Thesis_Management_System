@@ -40,7 +40,8 @@ internal sealed class SupervisionMapping : IEntityTypeConfiguration<SupervisionR
         // Ánh xạ phân hệ phản biện, hội đồng và điểm sẽ được tích hợp riêng.
         b.HasOne(x => x.Review).WithOne().HasForeignKey<ReviewAssignment>("ThesisId").IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
-        b.Ignore(x => x.Committee);
+        b.HasOne(x => x.Committee).WithMany().HasForeignKey("CommitteeId").IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.Result);
     }
 
