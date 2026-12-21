@@ -355,6 +355,25 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("ProgressStages", (string)null);
                 });
 
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Result", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ThesisId")
+                        .IsUnique();
+
+                    b.ToTable("Results", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -416,6 +435,43 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("ReviewEvaluations", (string)null);
+                });
+
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Score", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ExaminerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ResultId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExaminerId");
+
+                    b.HasIndex("ResultId", "Kind", "ExaminerId")
+                        .IsUnique();
+
+                    b.ToTable("Scores", (string)null);
+
+                    b.HasDiscriminator<string>("Kind").HasValue("Score");
+
+                    b.UseTphMappingStrategy();
                 });
 
             modelBuilder.Entity("ThesisManagement.Domain.Entities.StudentRound", b =>
@@ -883,6 +939,67 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("Roster");
                 });
 
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ScoreJournalEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ExaminerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal?>("Previous")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExaminerId");
+
+                    b.HasIndex("ThesisId", "At");
+
+                    b.ToTable("ScoreJournal", (string)null);
+                });
+
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.DefenseScoreSheet", b =>
+                {
+                    b.HasBaseType("ThesisManagement.Domain.Entities.Score");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.HasDiscriminator().HasValue("Defense");
+                });
+
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewerScore", b =>
+                {
+                    b.HasBaseType("ThesisManagement.Domain.Entities.Score");
+
+                    b.HasDiscriminator().HasValue("Reviewer");
+                });
+
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.SupervisorScore", b =>
+                {
+                    b.HasBaseType("ThesisManagement.Domain.Entities.Score");
+
+                    b.HasDiscriminator().HasValue("Supervisor");
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.FinalReport", b =>
                 {
                     b.HasBaseType("ThesisManagement.Domain.Entities.Submission");
@@ -1156,6 +1273,17 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("_thesis");
                 });
 
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Result", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Thesis", "_thesis")
+                        .WithOne()
+                        .HasForeignKey("ThesisManagement.Domain.Entities.Result", "ThesisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("_thesis");
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewAssignment", b =>
                 {
                     b.HasOne("ThesisManagement.Domain.Entities.Lecturer", "Reviewer")
@@ -1188,6 +1316,22 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ThesisManagement.Domain.Entities.ReviewEvaluation", "ReviewAssignmentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Score", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Lecturer", "Examiner")
+                        .WithMany()
+                        .HasForeignKey("ExaminerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Result", null)
+                        .WithMany("Scores")
+                        .HasForeignKey("ResultId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Examiner");
                 });
 
             modelBuilder.Entity("ThesisManagement.Domain.Entities.StudentRound", b =>
@@ -1430,6 +1574,21 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ScoreJournalEntry", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Lecturer", null)
+                        .WithMany()
+                        .HasForeignKey("ExaminerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Thesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ThesisManagement.Domain.Entities.FinalReport", b =>
                 {
                     b.HasOne("ThesisManagement.Domain.Entities.Thesis", null)
@@ -1460,6 +1619,11 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("Versions");
 
                     b.Navigation("_comment");
+                });
+
+            modelBuilder.Entity("ThesisManagement.Domain.Entities.Result", b =>
+                {
+                    b.Navigation("Scores");
                 });
 
             modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewAssignment", b =>
