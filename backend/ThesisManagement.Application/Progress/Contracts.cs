@@ -3,14 +3,20 @@ using ThesisManagement.Domain.Enums;
 
 namespace ThesisManagement.Application.Progress;
 
-public sealed record ThesisItem(Guid Id, string Student, string Round);
+public sealed record ThesisItem(Guid Id, string Student, string Round)
+{
+    public Guid RoundId { get; init; }
+}
 public sealed record VersionDto(Guid Id, int Version, string FileName, long Bytes, DateTimeOffset At,
     string? Summary, string? Title);
 public sealed record CommentDto(string Content, bool Published, bool MissingSubmission);
 public sealed record StageDto(int Number, DateTimeOffset Due, DateTimeOffset CommentDue,
     VersionDto[] Versions, CommentDto? Comment);
 public sealed record ThesisDto(Guid Id, StageDto[] Stages, VersionDto[] FinalReports);
-public sealed record RoomDto(Guid Id, Guid ThesisId, Guid LecturerId, bool ReadOnly);
+public sealed record RoomDto(Guid Id, Guid ThesisId, Guid LecturerId, bool ReadOnly)
+{
+    public string? Partner { get; init; }
+}
 public sealed record MessageDto(Guid Id, Guid SenderId, string Body, DateTimeOffset SentAt, string? Attachment);
 public sealed record NoticeDto(Guid Id, string Body, DateTimeOffset At, NotificationType Type);
 public sealed record PublishedScores(decimal Supervisor, decimal Reviewer, decimal Defense, decimal Total);

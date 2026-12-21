@@ -9,14 +9,20 @@ public sealed class ProgressRepository(ThesisDbContext db, ProgressPublisher pub
 {
     public Task<ThesisItem[]> ListAsync(Guid userId, CancellationToken token) =>
         db.Set<Thesis>().Where(t => t.Student.Id == userId || t.Supervisor.Id == userId)
-            .Select(t => new ThesisItem(t.Id, t.Student.FullName, t.Round.Name)).ToArrayAsync(token);
+            .Select(t => new ThesisItem(t.Id, t.Student.FullName, t.Round.Name) { RoundId = t.Round.Id }).ToArrayAsync(token);
 
     public async Task<RoomDto[]> RoomsAsync(Guid userId, DateTimeOffset now, CancellationToken token)
     {
         var rooms = await db.Set<ChatBox>().AsNoTracking()
             .Where(c => c.LecturerId == userId || EF.Property<Thesis>(c, "_thesis").Student.Id == userId)
-            .Include("_thesis.Round").ToListAsync(token);
-        return rooms.Select(c => new RoomDto(c.Id, c.GetThesisId(), c.LecturerId, c.IsClosed(now))).ToArray();
+            .Include("_thesis.Round").Include("_thesis.Student").ToListAsync(token);
+        var ids = rooms.Select(c => c.LecturerId).Distinct().ToArray();
+        var lecturers = await db.DomainUsers.Where(u => ids.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, token);
+        return rooms.Select(c => new RoomDto(c.Id, c.GetThesisId(), c.LecturerId, c.IsClosed(now))
+        {
+            Partner = c.LecturerId == userId ? c.GetStudentName() : lecturers[c.LecturerId]
+        }).ToArray();
     }
 
     public Task<NoticeDto[]> NoticesAsync(Guid userId, CancellationToken token) =>
