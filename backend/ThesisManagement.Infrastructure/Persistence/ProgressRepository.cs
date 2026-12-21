@@ -75,6 +75,10 @@ public sealed class ProgressRepository(ThesisDbContext db, ProgressPublisher pub
                 if (roundId == Guid.Empty) throw new KeyNotFoundException();
                 await db.Database.SqlQuery<Guid>($"SELECT Id FROM Rounds WHERE Id = {roundId} FOR UPDATE")
                     .ToListAsync(token);
+                // UC09 khóa Theses. Giữ thứ tự Rounds rồi Theses và đọc lại sau khi lấy khóa.
+                if (!room)
+                    await db.Database.SqlQuery<Guid>($"SELECT Id FROM Theses WHERE Id = {id} FOR UPDATE")
+                        .ToListAsync(token);
                 change = update(await LoadAsync(id, room, true, token));
                 if (change.Event is not null) db.Add(change.Event.Notice);
                 await db.SaveChangesAsync(token);

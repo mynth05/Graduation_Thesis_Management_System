@@ -12,7 +12,12 @@ public sealed record VersionDto(Guid Id, int Version, string FileName, long Byte
 public sealed record CommentDto(string Content, bool Published, bool MissingSubmission);
 public sealed record StageDto(int Number, DateTimeOffset Due, DateTimeOffset CommentDue,
     VersionDto[] Versions, CommentDto? Comment);
-public sealed record ThesisDto(Guid Id, StageDto[] Stages, VersionDto[] FinalReports);
+public sealed record ThesisDto(Guid Id, StageDto[] Stages, VersionDto[] FinalReports)
+{
+    public bool CanSubmitFinal { get; init; }
+    public long MaxPdfBytes { get; init; }
+    public Guid? OfficialReportId => FinalReports.MaxBy(v => v.Version)?.Id;
+}
 public sealed record RoomDto(Guid Id, Guid ThesisId, Guid LecturerId, bool ReadOnly)
 {
     public string? Partner { get; init; }

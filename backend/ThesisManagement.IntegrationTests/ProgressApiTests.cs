@@ -82,7 +82,11 @@ public sealed partial class AuthenticationApiTests
             (await UploadAsync(url + "/final", "title", "A", "fake"u8.ToArray(), true)).StatusCode);
         (await UploadAsync(url + "/final", "title", "A", pdf, true)).EnsureSuccessStatusCode();
         (await UploadAsync(url + "/final", "title", "B", pdf, true)).EnsureSuccessStatusCode();
-        var final = (await _client.GetFromJsonAsync<ThesisDto>(url))!.FinalReports.Last();
+        var snapshot = (await _client.GetFromJsonAsync<ThesisDto>(url))!;
+        var final = snapshot.FinalReports.Last();
+        Assert.Equal(final.Id, snapshot.OfficialReportId);
+        Assert.True(snapshot.CanSubmitFinal);
+        Assert.True(snapshot.MaxPdfBytes > 0);
         Assert.Equal(2, final.Version);
         Assert.Equal("B", final.Title);
         Assert.Equal(pdf, await _client.GetByteArrayAsync($"{url}/submissions/{final.Id}/file"));

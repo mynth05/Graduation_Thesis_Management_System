@@ -37,7 +37,11 @@ public sealed class ProgressService(IProgressRepository repository, ICurrentUser
         RequireAccess(thesis);
         return new(id, thesis.Progress.Select((stage, index) => new StageDto(index + 1, stage.SubmissionDeadline.At,
             stage.CommentDeadline.At, stage.Versions.Select(Describe).ToArray(), Comment(stage))).ToArray(),
-            thesis.Reports.Select(Describe).ToArray());
+            thesis.Reports.Select(Describe).ToArray())
+        {
+            CanSubmitFinal = thesis.CanSubmitFinal(clock.GetUtcNow()),
+            MaxPdfBytes = thesis.Round.MaxPdfBytes
+        };
     }
 
     public async Task<StudentOutcome> PublishedAsync(Guid id, CancellationToken token)
