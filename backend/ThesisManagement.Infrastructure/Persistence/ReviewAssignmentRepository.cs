@@ -38,8 +38,9 @@ internal sealed class ReviewAssignmentMapping : IEntityTypeConfiguration<ReviewA
             .OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ThesisRound>("_round").WithMany().HasForeignKey("RoundId").IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
-        // Đánh giá phản biện được ánh xạ ở UC12.
-        b.Ignore(x => x.Evaluation);
+        // Đánh giá phản biện (UC12) lưu bảng riêng, một-một với phân công.
+        b.HasOne(x => x.Evaluation).WithOne().HasForeignKey<ReviewEvaluation>("ReviewAssignmentId")
+            .IsRequired().OnDelete(DeleteBehavior.Cascade);
     }
 
     public void Configure(EntityTypeBuilder<ReviewAssignmentJournalEntry> b)
