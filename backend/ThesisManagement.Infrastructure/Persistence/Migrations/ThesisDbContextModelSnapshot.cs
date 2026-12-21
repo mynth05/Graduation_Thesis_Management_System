@@ -864,6 +864,42 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("PrivateFileParts", (string)null);
                 });
 
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ResultJournalEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal?>("PreviousTotal")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("ThesisId", "At");
+
+                    b.ToTable("ResultJournal", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ReviewAssignmentJournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1281,7 +1317,93 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsMany("ThesisManagement.Domain.Entities.AuditLog", "_history", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("char(36)");
+
+                            b1.Property<Guid>("AdminId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<DateTime>("ChangedAt")
+                                .HasColumnType("datetime(6)");
+
+                            b1.Property<Guid>("ExaminerId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<decimal>("NewValue")
+                                .HasPrecision(4, 1)
+                                .HasColumnType("decimal(4,1)");
+
+                            b1.Property<decimal>("PreviousValue")
+                                .HasPrecision(4, 1)
+                                .HasColumnType("decimal(4,1)");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(1000)
+                                .HasColumnType("varchar(1000)");
+
+                            b1.Property<Guid>("ResultId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(16)
+                                .HasColumnType("varchar(16)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("AdminId");
+
+                            b1.HasIndex("ResultId");
+
+                            b1.ToTable("ScoreCorrections", (string)null);
+
+                            b1.HasOne("ThesisManagement.Domain.Entities.Admin", null)
+                                .WithMany()
+                                .HasForeignKey("AdminId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResultId");
+                        });
+
+                    b.OwnsOne("ThesisManagement.Domain.ValueObjects.ScoreWeights", "_weights", b1 =>
+                        {
+                            b1.Property<Guid>("ResultId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<decimal>("Defense")
+                                .HasPrecision(4, 3)
+                                .HasColumnType("decimal(4,3)")
+                                .HasColumnName("WeightDefense");
+
+                            b1.Property<decimal>("Reviewer")
+                                .HasPrecision(4, 3)
+                                .HasColumnType("decimal(4,3)")
+                                .HasColumnName("WeightReviewer");
+
+                            b1.Property<decimal>("Supervisor")
+                                .HasPrecision(4, 3)
+                                .HasColumnType("decimal(4,3)")
+                                .HasColumnName("WeightSupervisor");
+
+                            b1.HasKey("ResultId");
+
+                            b1.ToTable("Results");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ResultId");
+                        });
+
+                    b.Navigation("_history");
+
                     b.Navigation("_thesis");
+
+                    b.Navigation("_weights");
                 });
 
             modelBuilder.Entity("ThesisManagement.Domain.Entities.ReviewAssignment", b =>
@@ -1519,6 +1641,21 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasOne("ThesisManagement.Domain.Entities.Committee", null)
                         .WithMany()
                         .HasForeignKey("CommitteeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.ResultJournalEntry", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.Admin", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Thesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

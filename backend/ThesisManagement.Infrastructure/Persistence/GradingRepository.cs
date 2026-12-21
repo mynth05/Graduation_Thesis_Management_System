@@ -1,3 +1,4 @@
+using ThesisManagement.Domain.ValueObjects;
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -43,7 +44,26 @@ internal sealed class GradingMapping : IEntityTypeConfiguration<Result>, IEntity
             .OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Scores).WithOne().HasForeignKey(s => s.ResultId).OnDelete(DeleteBehavior.Restrict);
         b.Navigation(x => x.Scores).HasField("_scores").UsePropertyAccessMode(PropertyAccessMode.Field);
-        // Trọng số và lịch sử hiệu chỉnh sau công bố được ánh xạ ở UC15.
+        // UC15: trọng số khóa lúc công bố, lưu cùng bảng Results.
+        b.OwnsOne<ScoreWeights>("_weights", w =>
+        {
+            w.Property(x => x.Supervisor).HasColumnName("WeightSupervisor").HasPrecision(4, 3);
+            w.Property(x => x.Reviewer).HasColumnName("WeightReviewer").HasPrecision(4, 3);
+            w.Property(x => x.Defense).HasColumnName("WeightDefense").HasPrecision(4, 3);
+        });
+        // UC15 P2: lịch sử hiệu chỉnh sau công bố.
+        b.OwnsMany<AuditLog>("_history", h =>
+        {
+            h.ToTable("ScoreCorrections");
+            h.WithOwner().HasForeignKey(x => x.ResultId);
+            h.Property<Guid>("Id").ValueGeneratedOnAdd();
+            h.HasKey("Id");
+            h.Property(x => x.Type).HasConversion<string>().HasMaxLength(16);
+            h.Property(x => x.PreviousValue).HasPrecision(4, 1);
+            h.Property(x => x.NewValue).HasPrecision(4, 1);
+            h.Property(x => x.Reason).HasMaxLength(1000);
+            h.HasOne<Admin>().WithMany().HasForeignKey(x => x.AdminId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
     public void Configure(EntityTypeBuilder<Score> b)
