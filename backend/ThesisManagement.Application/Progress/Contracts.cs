@@ -18,7 +18,7 @@ public sealed record RoomDto(Guid Id, Guid ThesisId, Guid LecturerId, bool ReadO
     public string? Partner { get; init; }
 }
 public sealed record MessageDto(Guid Id, Guid SenderId, string Body, DateTimeOffset SentAt, string? Attachment);
-public sealed record NoticeDto(Guid Id, string Body, DateTimeOffset At, NotificationType Type);
+public sealed record NoticeDto(Guid Id, string Body, DateTimeOffset At, NotificationType Type, DateTimeOffset? ReadAt);
 public sealed record PublishedScores(decimal Supervisor, decimal Reviewer, decimal Defense, decimal Total);
 public sealed record PublishedOutcome(string? Review, PublishedScores? Scores);
 public sealed record StudentOutcome(CommentDto? First, CommentDto? Second, PublishedOutcome? Outcome);
@@ -64,6 +64,7 @@ public interface IProgressRepository
 {
     Task<ThesisItem[]> ListAsync(Guid userId, CancellationToken token);
     Task<RoomDto[]> RoomsAsync(Guid userId, DateTimeOffset now, CancellationToken token);
+    Task MarkReadAsync(User actor, Guid id, DateTimeOffset now, CancellationToken token);
     Task<NoticeDto[]> NoticesAsync(Guid userId, CancellationToken token);
     Task<Thesis> ReadAsync(Guid id, bool room, CancellationToken token);
     Task<T> ChangeAsync<T>(Guid id, bool room, Func<Thesis, (T Result, ProgressEvent? Event)> update,

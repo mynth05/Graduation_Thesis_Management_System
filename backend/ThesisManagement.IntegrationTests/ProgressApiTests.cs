@@ -102,9 +102,15 @@ public sealed partial class AuthenticationApiTests
         await LoginAsync("Lecturer");
         Assert.Equal("Hello", Assert.Single((await _client.GetFromJsonAsync<MessageDto[]>(url))!).Body);
         Assert.Equal("file", await _client.GetStringAsync(file));
-        Assert.Contains((await _client.GetFromJsonAsync<NoticeDto[]>("/api/notifications"))!,
+        var notice = Assert.Single((await _client.GetFromJsonAsync<NoticeDto[]>("/api/notifications"))!,
             n => n.Type == NotificationType.Chat);
+        Assert.Null(notice.ReadAt);
+        var mark = $"/api/notifications/{notice.Id}/read";
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.PutAsync(mark, null)).StatusCode);
+        var refreshed = await _client.GetFromJsonAsync<NoticeDto[]>("/api/notifications");
+        Assert.NotNull(refreshed!.Single(n => n.Id == notice.Id).ReadAt);
         await LoginAsync("Admin");
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PutAsync(mark, null)).StatusCode);
         Assert.Empty((await _client.GetFromJsonAsync<RoomDto[]>("/api/chats"))!);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(file)).StatusCode);

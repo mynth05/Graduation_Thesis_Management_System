@@ -79,18 +79,31 @@ async function render(){
   $('#retry').onclick=render;
  }
 }
-const noticeList=items=>items.map(n=>line(`<div><p>${esc(n.body.replace(/\(?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\)?/gi,''))}</p><small>${date(n.at)}</small></div>`)).join('')||empty('Chưa có thông báo.');
-async function notices(){return {html:box('Tất cả thông báo',noticeList(await api('notifications')))}}
+const noticeList=(items,manage=false)=>items.map(n=>{
+ const text=n.body.replace(/\(?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\)?/gi,'').replace(/\s+\.$/,'.');
+ const tag=n.readAt?'':pill('Chưa đọc');
+ const button=manage&&!n.readAt?`<button class="btn btn-light" data-read="${n.id}">Đánh dấu đã đọc</button>`:'';
+ return line(`<div>${tag}<p>${esc(text)}</p><small>${date(n.at)}</small></div>`,button);
+}).join('')||empty('Chưa có thông báo.');
+async function notices(){
+ const items=await api('notifications');
+ return {html:box('Tất cả thông báo',noticeList(items,true)),mount(){
+  document.querySelectorAll('[data-read]').forEach(button=>button.onclick=async()=>{
+   try{await api('notifications/'+button.dataset.read+'/read','PUT');await s.render()}
+   catch(err){notify(err.message,true)}
+  });
+ }};
+}
 async function dashboard(){
  const r=s.round;
- const alerts=await api('notifications');
+ const alerts=(await api('notifications')).filter(n=>!n.readAt);
  const upcoming=(r?.milestones||[]).filter(m=>Date.parse(m.at)>Date.now());
  const metric=(path,i,label,value,tone='')=>`<a class="box metric" href="#${path}"><span class="tile ${tone}">${icon(i)}</span><div><small>${label}</small><b>${esc(value)}</b></div></a>`;
  let cards='',action='';
  if(s.role==='Admin'){
   const list=r?await api(s.base+'/eligibility'):[];
   cards=metric('rounds','calendar3','Trạng thái đợt',r?['Bản nháp','Đang mở','Đã kết thúc'][r.status]:'Chưa tạo')+
-   metric('credits','people','Sinh viên',list.length,'good')+metric('credits','exclamation-circle','Thiếu tín chỉ',list.filter(x=>x.needsCreditData).length,'warn');
+   metric('credits','people','Sinh viên',list.length,'good')+metric('credits','exclamation-circle','Thiếu dữ liệu tín chỉ',list.filter(x=>x.needsCreditData).length,'warn');
   action=link('rounds','Quản lý đợt');
  }else if(s.role==='Student'){
   const entry=r?await api(s.base+'/eligibility/me'):null;
@@ -98,7 +111,7 @@ async function dashboard(){
   const request=history.at(-1);
   cards=metric('register','journal-check','Tín chỉ còn lại',entry?.remainingCredits??'Chưa có')+
    metric('register','person-check','Đăng ký',request?['Chờ duyệt','Đã duyệt','Từ chối'][request.status]:'Chưa gửi','good')+
-   metric('progress','calendar-event','Mốc sắp tới',upcoming.length?date(upcoming[0].at).split(' ').at(-1):'—','warn');
+   metric('progress','calendar-event','Mốc sắp tới',upcoming.length?new Date(upcoming[0].at).toLocaleDateString('vi-VN'):'—','warn');
   action=request?.status===1?link('progress','Xem tiến độ'):link('register','Xem đăng ký');
  }else{
   const q=r?.quotas.find(x=>x.lecturerId===s.user.id);
@@ -111,7 +124,7 @@ async function dashboard(){
  return {html:`<div class="hero"><div><p class="eyebrow">TỔNG QUAN · ${roles[s.role].toUpperCase()}</p><h1>Xin chào, ${esc(s.user.fullName)}!</h1>
  <p class="mb-3">${esc(r?.name||'Chưa có đợt đồ án.')}</p>${action}</div><img src="/campus.svg" alt=""></div>
  <div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
- ${box('Thông báo gần đây',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
+ ${box('Thông báo chưa đọc',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
 }
 window.addEventListener('hashchange',render);
 boot();

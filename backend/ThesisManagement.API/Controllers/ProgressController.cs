@@ -19,6 +19,13 @@ public sealed class ProgressController(ProgressService service) : ControllerBase
     [HttpGet("~/api/notifications")]
     public Task<NoticeDto[]> Notices(CancellationToken token) => service.NoticesAsync(token);
 
+    [HttpPut("~/api/notifications/{id:guid}/read")]
+    public async Task<IActionResult> MarkRead(Guid id, CancellationToken token)
+    {
+        await service.MarkReadAsync(id, token);
+        return NoContent();
+    }
+
     [HttpGet("{id:guid}")]
     public Task<ThesisDto> Get(Guid id, CancellationToken token) => service.GetAsync(id, token);
 

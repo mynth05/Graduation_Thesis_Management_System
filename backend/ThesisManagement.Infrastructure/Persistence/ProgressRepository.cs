@@ -27,7 +27,15 @@ public sealed class ProgressRepository(ThesisDbContext db, ProgressPublisher pub
 
     public Task<NoticeDto[]> NoticesAsync(Guid userId, CancellationToken token) =>
         db.Set<Notification>().Where(n => n.RecipientId == userId).OrderByDescending(n => n.CreatedAt)
-            .Select(n => new NoticeDto(n.Id, n.Body, n.CreatedAt, n.Type)).ToArrayAsync(token);
+            .Select(n => new NoticeDto(n.Id, n.Body, n.CreatedAt, n.Type, n.ReadAt)).ToArrayAsync(token);
+
+    public async Task MarkReadAsync(User actor, Guid id, DateTimeOffset now, CancellationToken token)
+    {
+        var notice = await db.Set<Notification>().SingleOrDefaultAsync(
+            n => n.Id == id && n.RecipientId == actor.Id, token) ?? throw new KeyNotFoundException();
+        notice.MarkRead(actor, now);
+        await db.SaveChangesAsync(token);
+    }
 
     private IQueryable<Thesis> SelectThesis(Guid id, bool room) => room
         ? db.Set<Thesis>().Where(t => db.Set<ChatBox>().Any(c => c.Id == id && EF.Property<Guid>(c, "ThesisId") == t.Id))

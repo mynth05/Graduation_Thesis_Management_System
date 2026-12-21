@@ -80,7 +80,9 @@ try{
  await student.click('#submitfinal button');
  await student.waitForSelector('[data-download]');
  await go(student,'notices');
- await student.waitForSelector('.item');
+ const firstNotice=await student.locator('[data-read]').first().getAttribute('data-read');
+ await student.locator('[data-read]').first().click();
+ await student.locator('[data-read="'+firstNotice+'"]').waitFor({state:'detached'});
  await student.click('.logout');
  await student.waitForSelector('#signin');
  assert.deepEqual(errors,[]);

@@ -12,6 +12,9 @@ public sealed class ProgressService(IProgressRepository repository, ICurrentUser
     public Task<ThesisItem[]> ListAsync(CancellationToken token) => repository.ListAsync(Actor.Id, token);
     public Task<NoticeDto[]> NoticesAsync(CancellationToken token) => repository.NoticesAsync(Actor.Id, token);
 
+    public Task MarkReadAsync(Guid id, CancellationToken token) =>
+        repository.MarkReadAsync(Actor, id, clock.GetUtcNow(), token);
+
     private void RequireAccess(Thesis thesis, bool? student = null)
     {
         if (student != false && Actor.Id == thesis.Student.Id) return;
