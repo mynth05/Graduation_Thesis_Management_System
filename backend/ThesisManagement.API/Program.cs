@@ -5,7 +5,11 @@ using ThesisManagement.API.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Infrastructure.Persistence;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot")
+});
 
 if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
 {
@@ -54,7 +58,12 @@ builder.Services.AddSingleton<IProgressObserver, LiveNotices>();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment() && args.Contains("--demo-local"))
+    await DemoData.InitializeAsync(app.Services, Environment.GetEnvironmentVariable("GTMS_DEMO_PASSWORD") ?? "");
+
 app.UseHttpsRedirection();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
