@@ -18,6 +18,7 @@ public abstract class User : Entity
     public string AccountName { get; private set; } = null!;
     public string FullName { get; private set; } = null!;
     public AccountStatus Status { get; private set; }
+    public abstract AccountRole GetRole();
     public void Disable() => Status = AccountStatus.Disabled;
     public void Activate() => Status = AccountStatus.Active;
 
@@ -26,6 +27,8 @@ public abstract class User : Entity
 
 public sealed class Student : User
 {
+    public override AccountRole GetRole() => AccountRole.Student;
+
     private Student() { }
 
     internal Student(string account, string name, string studentCode) : base(account, name) =>
@@ -36,6 +39,8 @@ public sealed class Student : User
 
 public sealed class Lecturer : User
 {
+    public override AccountRole GetRole() => AccountRole.Lecturer;
+
     private Lecturer() { }
 
     internal Lecturer(string account, string name, Department department) : base(account, name) =>
@@ -46,6 +51,8 @@ public sealed class Lecturer : User
 
 public sealed class Admin : User
 {
+    public override AccountRole GetRole() => AccountRole.Admin;
+
     private Admin() { }
 
     public Admin(string account, string name) : base(account, name) { }
