@@ -37,6 +37,7 @@ public sealed class ReviewAssignmentServiceTests
     private readonly Lecturer _otherReviewer;
     private readonly Thesis _thesis;
     private readonly Journal _journal = new();
+    private readonly AccessStore _access = new();
     private readonly FakeRepository _repository;
 
     public ReviewAssignmentServiceTests()
@@ -63,7 +64,7 @@ public sealed class ReviewAssignmentServiceTests
     private ReviewAssignmentService ServiceFor(User actor, DateTimeOffset? now = null)
     {
         var clock = new FixedClock(now ?? AssignTime);
-        return new(_repository, new CurrentUser(actor), clock, new ReviewerRooms(clock),
+        return new(_repository, new CurrentUser(actor), clock, new ReviewerRooms(clock), new ReviewAccessService(_access),
             new ReviewAssignmentPublisher([new ReviewAssignmentAudit(_journal), new ReviewAssignmentAlerts(_journal)]));
     }
 
@@ -80,6 +81,9 @@ public sealed class ReviewAssignmentServiceTests
         Assert.Equal(_thesis.ReviewerChat.Id, result.ChatId);
         Assert.Equal(_admin.Id, Assert.Single(_journal.Entries).AdminId);
         Assert.Equal(new[] { _reviewer.Id, _thesis.Student.Id }, _journal.Alerts.Select(a => a.RecipientId));
+        var grant = Assert.Single(_access.Grants);
+        Assert.Equal(_reviewer.Id, grant.GranteeId);
+        Assert.Equal(AccessScope.Review, grant.Scope);
     }
 
     [Fact]
@@ -93,6 +97,7 @@ public sealed class ReviewAssignmentServiceTests
         Assert.Null(_thesis.ReviewerChat);
         Assert.Equal(ThesisStatus.Eligible, _thesis.Status);
         Assert.Empty(_journal.Alerts);
+        Assert.Empty(_access.Grants);
     }
 
     [Fact]
@@ -179,5 +184,16 @@ public sealed class ReviewAssignmentServiceTests
             var reviewer = lecturers.SingleOrDefault(l => l.Id == reviewerId) ?? throw new KeyNotFoundException();
             return Task.FromResult(assign(thesis, reviewer));
         }
+    }
+    private sealed class AccessStore : IReviewAccessStore
+    {
+        public List<AccessGrant> Grants { get; } = [];
+        public void Add(AccessGrant grant) => Grants.Add(grant);
+
+        public Task<IReadOnlyList<Thesis>> GrantedAsync(Guid lecturerId, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<Thesis>>([]);
+
+        public Task<Thesis?> DossierAsync(Guid thesisId, Guid lecturerId, CancellationToken token) =>
+            Task.FromResult<Thesis?>(null);
     }
 }
