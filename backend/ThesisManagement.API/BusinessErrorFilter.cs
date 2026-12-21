@@ -22,6 +22,9 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Registration closed." } => (409, "Ngoài thời gian đăng ký."),
             InvalidOperationException { Message: "Missing or excess credits." } => (409, "Chưa đủ điều kiện tín chỉ."),
             InvalidOperationException { Message: "Already registered." } => (409, "Đã gửi đăng ký hoặc có đồ án."),
+            InvalidOperationException { Message: "Reviewer is supervisor." } => (409, "Giảng viên phản biện không được là giảng viên hướng dẫn."),
+            InvalidOperationException { Message: "Thesis not eligible." } => (409, "Đồ án chưa đủ điều kiện bảo vệ hoặc đã có giảng viên phản biện."),
+            InvalidOperationException { Message: "Review period closed." } => (409, "Đã hết hạn phân công phản biện."),
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };

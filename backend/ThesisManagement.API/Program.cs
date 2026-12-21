@@ -1,3 +1,4 @@
+using ThesisManagement.Application.PeerReview;
 using ThesisManagement.Application.Supervision;
 using ThesisManagement.API;
 using ThesisManagement.API.Authentication;
@@ -22,6 +23,13 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<SupervisionService>();
     builder.Services.AddScoped<CreditService>();
     builder.Services.AddScoped<IEligibilityChecker, EligibilityChecker>();
+    builder.Services.AddScoped<ReviewAssignmentRepository>();
+    builder.Services.AddScoped<IReviewAssignmentRepository>(sp => sp.GetRequiredService<ReviewAssignmentRepository>());
+    builder.Services.AddScoped<IReviewAssignmentJournal>(sp => sp.GetRequiredService<ReviewAssignmentRepository>());
+    builder.Services.AddScoped<IReviewAssignmentObserver, ReviewAssignmentAlerts>();
+    builder.Services.AddScoped<IReviewAssignmentObserver, ReviewAssignmentAudit>();
+    builder.Services.AddScoped<ReviewAssignmentPublisher>();
+    builder.Services.AddScoped<ReviewAssignmentService>();
 
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
