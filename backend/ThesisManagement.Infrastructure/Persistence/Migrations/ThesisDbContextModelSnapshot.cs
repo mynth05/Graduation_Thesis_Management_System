@@ -228,10 +228,17 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RecipientId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("ReminderKey")
+                        .HasMaxLength(180)
+                        .HasColumnType("varchar(180)");
+
                     b.Property<int>("Type")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReminderKey")
+                        .IsUnique();
 
                     b.HasIndex("RecipientId", "CreatedAt");
 
@@ -246,6 +253,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Property<string>("Content")
                         .IsRequired()
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("MissingSubmission")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<Guid>("StageId")
                         .HasColumnType("char(36)");
@@ -343,6 +353,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("SubmittedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("longtext");
 
                     b.Property<int>("Version")
                         .HasColumnType("int");
@@ -630,6 +643,7 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.DefenseJournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -660,6 +674,22 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasIndex("ThesisId", "At");
 
                     b.ToTable("DefenseJournal", (string)null);
+                });
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.FilePart", b =>
+                {
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("longblob");
+
+                    b.HasKey("FileId", "Position");
+
+                    b.ToTable("PrivateFileParts", (string)null);
                 });
 
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.RosterEntry", b =>
@@ -832,6 +862,39 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SenderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsOne("ThesisManagement.Domain.ValueObjects.FileRef", "Attachment", b1 =>
+                        {
+                            b1.Property<Guid>("MessageId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(128)
+                                .HasColumnType("varchar(128)");
+
+                            b1.Property<string>("FileName")
+                                .IsRequired()
+                                .HasMaxLength(255)
+                                .HasColumnType("varchar(255)");
+
+                            b1.Property<long>("SizeBytes")
+                                .HasColumnType("bigint");
+
+                            b1.Property<string>("StorageKey")
+                                .IsRequired()
+                                .HasMaxLength(512)
+                                .HasColumnType("varchar(512)");
+
+                            b1.HasKey("MessageId");
+
+                            b1.ToTable("Messages");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MessageId");
+                        });
+
+                    b.Navigation("Attachment");
                 });
 
             modelBuilder.Entity("ThesisManagement.Domain.Entities.Notification", b =>

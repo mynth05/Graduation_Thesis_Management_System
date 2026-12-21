@@ -871,4 +871,27 @@ public sealed class DomainTests
         Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_reviewer, Day(4)));
         Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("New title", _pdf, BeforeDay(4)));
     }
+
+    [Fact]
+    public void DefenseRejectionAcceptsMaximumReasonLength()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        var reason = new string('a', Thesis.MaxIneligibilityReasonLength);
+        thesis.RejectEligibility($"  {reason}  ", Day(4));
+        Assert.Equal(ThesisStatus.NotEligible, thesis.Status);
+        Assert.Equal(reason, thesis.IneligibilityReason);
+    }
+
+    [Fact]
+    public void DefenseRejectionRejectsTooLongReasonWithoutChangingState()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        var reason = new string('a', Thesis.MaxIneligibilityReasonLength + 1);
+        Assert.Throws<ArgumentException>(() => thesis.RejectEligibility(reason, Day(4)));
+        Assert.Equal(ThesisStatus.FinalSubmitted, thesis.Status);
+        Assert.Null(thesis.IneligibilityReason);
+        Assert.Null(thesis.IneligibleAt);
+    }
 }

@@ -10,16 +10,18 @@ public sealed class Notification : Entity
     public Notification(User recipient, NotificationType type, string body, DateTimeOffset createdAt)
         : this(recipient.Id, type, body, createdAt) { }
 
-    public Notification(Guid recipientId, NotificationType type, string body, DateTimeOffset createdAt)
+    public Notification(Guid recipientId, NotificationType type, string body, DateTimeOffset createdAt, string? reminderKey = null)
     {
         if (recipientId == Guid.Empty) throw new ArgumentException(nameof(recipientId));
         if (!Enum.IsDefined(type)) throw new ArgumentOutOfRangeException(nameof(type));
         RecipientId = recipientId;
+        ReminderKey = reminderKey;
         Type = type;
         Body = Required(body);
         CreatedAt = createdAt;
     }
 
+    public string? ReminderKey { get; private set; }
     public Guid RecipientId { get; private set; }
     public NotificationType Type { get; private set; }
     public string Body { get; private set; } = null!;

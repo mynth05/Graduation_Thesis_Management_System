@@ -4,13 +4,15 @@ public sealed class Message : Entity
 {
     private Message() { }
 
-    internal Message(User sender, string body, DateTimeOffset sentAt)
+    internal Message(User sender, string body, DateTimeOffset sentAt, FileRef? attachment)
     {
         SenderId = sender.Id;
         Body = Required(body);
         SentAt = sentAt;
+        Attachment = attachment;
     }
 
+    public FileRef? Attachment { get; private set; }
     public Guid SenderId { get; private set; }
     public string Body { get; private set; } = null!;
     public DateTimeOffset SentAt { get; private set; }
@@ -30,10 +32,12 @@ public sealed class ChatBox : Entity
         CreatedAt = createdAt;
     }
 
+    public Guid GetThesisId() => _thesis.Id;
+    public bool IsClosed(DateTimeOffset now) => _thesis.Round.IsClosed(now);
     public Guid LecturerId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
-    private void CheckMember(User user)
+    public void CheckMember(User user)
     {
         user.RequireActive();
         if (user.Id != _thesis.Student.Id && user.Id != LecturerId)
@@ -43,14 +47,16 @@ public sealed class ChatBox : Entity
     public IReadOnlyList<Message> Read(User user)
     {
         CheckMember(user);
-        return _messages.ToList().AsReadOnly();
+        return _messages.OrderBy(m => m.SentAt).ThenBy(m => m.Id).ToList().AsReadOnly();
     }
 
-    public void Send(User sender, string body, DateTimeOffset now)
+    public Message Send(User sender, string body, DateTimeOffset now, FileRef? attachment = null)
     {
         CheckMember(sender);
         _thesis.Round.RequireOpen(now);
         Ensure(now >= CreatedAt, "Message predates chat.");
-        _messages.Add(new Message(sender, body, now));
+        var message = new Message(sender, body, now, attachment);
+        _messages.Add(message);
+        return message;
     }
 }
