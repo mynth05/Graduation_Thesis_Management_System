@@ -62,7 +62,9 @@ public sealed class Thesis : Entity
     {
         Round.RequireOpen(now);
         reviewer.RequireActive();
-        Ensure(Status == ThesisStatus.Eligible && now >= EligibleAt && reviewer.Id != Supervisor.Id, "Invalid review assignment.");
+        Ensure(reviewer.Id != Supervisor.Id, "Reviewer is supervisor.");
+        Ensure(Status == ThesisStatus.Eligible && Review is null && now >= EligibleAt, "Thesis not eligible.");
+        Ensure(!Round.GetMilestone(MilestoneType.PeerReview).IsPassed(now), "Review period closed.");
         Review = new ReviewAssignment(Round, reviewer, now);
         _status = ThesisStatus.UnderReview;
         return Review;
