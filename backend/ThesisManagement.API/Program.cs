@@ -42,7 +42,10 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IReviewAssignmentObserver, ReviewAssignmentAudit>();
     builder.Services.AddScoped<ReviewAssignmentPublisher>();
     builder.Services.AddScoped<ReviewAssignmentService>();
-
+    builder.Services.AddScoped<IReviewAccessStore, ReviewAccessRepository>();
+    builder.Services.AddScoped<ReviewAccessService>();
+    builder.Services.AddScoped<ReviewDossierService>();
+    
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
     builder.Services.AddSingleton(options);

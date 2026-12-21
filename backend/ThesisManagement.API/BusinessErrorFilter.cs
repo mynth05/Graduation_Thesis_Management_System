@@ -26,6 +26,8 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Reviewer is supervisor." } => (409, "Giảng viên phản biện không được là giảng viên hướng dẫn."),
             InvalidOperationException { Message: "Thesis not eligible." } => (409, "Đồ án chưa đủ điều kiện bảo vệ hoặc đã có giảng viên phản biện."),
             InvalidOperationException { Message: "Review period closed." } => (409, "Đã hết hạn phân công phản biện."),
+            InvalidOperationException { Message: "Dossier incomplete." } => (409, "Hồ sơ chưa đủ báo cáo cuối và nhận xét đã công bố của hai đợt."),
+            InvalidOperationException { Message: "Review assignment required." } => (409, "Đồ án chưa được phân công phản biện."),
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };
