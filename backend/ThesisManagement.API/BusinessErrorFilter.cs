@@ -28,6 +28,9 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Review period closed." } => (409, "Đã hết hạn phân công phản biện."),
             InvalidOperationException { Message: "Dossier incomplete." } => (409, "Hồ sơ chưa đủ báo cáo cuối và nhận xét đã công bố của hai đợt."),
             InvalidOperationException { Message: "Review assignment required." } => (409, "Đồ án chưa được phân công phản biện."),
+            InvalidOperationException { Message: "Review deadline passed." } => (409, "Đã hết hạn phản biện."),
+            InvalidOperationException { Message: "Evaluation incomplete." } => (409, "Cần nhập đủ ưu điểm, hạn chế và câu hỏi trước khi công bố."),
+            InvalidOperationException { Message: "Published review." } => (409, "Đánh giá phản biện đã công bố và bị khóa."),
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };

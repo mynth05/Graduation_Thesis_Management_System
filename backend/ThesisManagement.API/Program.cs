@@ -45,6 +45,13 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IReviewAccessStore, ReviewAccessRepository>();
     builder.Services.AddScoped<ReviewAccessService>();
     builder.Services.AddScoped<ReviewDossierService>();
+    builder.Services.AddScoped<ReviewEvaluationRepository>();
+    builder.Services.AddScoped<IReviewEvaluationRepository>(sp => sp.GetRequiredService<ReviewEvaluationRepository>());
+    builder.Services.AddScoped<IReviewEvaluationJournal>(sp => sp.GetRequiredService<ReviewEvaluationRepository>());
+    builder.Services.AddScoped<IReviewEvaluationObserver, ReviewEvaluationAlerts>();
+    builder.Services.AddScoped<IReviewEvaluationObserver, ReviewEvaluationAudit>();
+    builder.Services.AddScoped<ReviewEvaluationPublisher>();
+    builder.Services.AddScoped<ReviewEvaluationService>();
     
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
