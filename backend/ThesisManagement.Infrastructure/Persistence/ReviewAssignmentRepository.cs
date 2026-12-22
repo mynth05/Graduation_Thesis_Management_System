@@ -105,7 +105,7 @@ public sealed class ReviewAssignmentRepository(ThesisDbContext db)
                 .ToListAsync(token);
             var thesis = await Theses.Include("_chats")
                 .Include(t => t.Progress).Include("Progress._comment")
-                .SingleOrDefaultAsync(t => t.Id == thesisId,             token)
+                .SingleOrDefaultAsync(t => t.Id == thesisId, token)
                 ?? throw new KeyNotFoundException();
             var managed = Managed(adminId, thesis.Round.AcademicYear);
             if (!await managed.ContainsAsync(thesis.Student.Id, token)) throw new KeyNotFoundException();
