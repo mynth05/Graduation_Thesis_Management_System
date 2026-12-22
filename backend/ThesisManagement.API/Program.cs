@@ -1,3 +1,4 @@
+ using ThesisManagement.Application.Statistics;
 using ThesisManagement.Application.Catalog;
 using ThesisManagement.Application.Accounts;
 using ThesisManagement.Application.Results;
@@ -92,6 +93,8 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<AccountService>();
     builder.Services.AddScoped<ICatalogStore, CatalogStore>();
     builder.Services.AddScoped<CatalogService>();
+    builder.Services.AddScoped<IStatisticsStore, StatisticsStore>();
+    builder.Services.AddScoped<StatisticsService>();
     
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
