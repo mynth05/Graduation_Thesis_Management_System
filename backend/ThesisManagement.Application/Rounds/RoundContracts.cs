@@ -17,7 +17,7 @@ public sealed record EligibilityDto(Guid RoundId, Guid StudentId, string Student
 }
 
 public sealed record RoundRoster(IReadOnlyList<Student> Students, IReadOnlyList<Lecturer> Lecturers);
-public enum RoundAction { Created, Opened, Rescheduled, QuotaChanged, CreditsImported, CreditsUpdated }
+public enum RoundAction { Created, Opened, Rescheduled, QuotaChanged, CreditsImported, CreditsUpdated, Archived }
 public sealed record RoundChange(Guid RoundId, Guid ActorId, RoundAction Action, DateTimeOffset At,
     string Detail);
 
