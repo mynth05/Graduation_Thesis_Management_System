@@ -32,6 +32,7 @@ public sealed class ThesisRound : Entity
     public string Name { get; private set; } = null!;
     public string AcademicYear { get; private set; } = null!;
     public DateTimeOffset? OpenedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
     public int CreditLimit { get; private set; }
     public long MaxPdfBytes { get; private set; }
     private readonly List<Milestone> _milestones = [];
@@ -79,6 +80,22 @@ public sealed class ThesisRound : Entity
         OpenedAt = now;
     }
 
+    public IReadOnlyList<Thesis> Theses =>
+        _enrollments.Select(e => e.Thesis).OfType<Thesis>().ToList().AsReadOnly();
+
+    // UC20 U2: đồ án còn chờ kết quả. Đồ án bị từ chối bảo vệ (UC09) đã có kết luận nên không tính.
+    public IReadOnlyList<Thesis> UnsettledTheses => Theses
+        .Where(t => t.Status is not (ThesisStatus.Published or ThesisStatus.NotEligible)).ToList().AsReadOnly();
+
+    // UC20 bước 4: chuyển dữ liệu của đợt sang chỉ đọc. Cần nạp đủ đồ án của đợt trước khi gọi.
+    public void Archive(DateTimeOffset now)
+    {
+        Ensure(ArchivedAt is null, "Round archived.");
+        Ensure(OpenedAt is not null && now >= Date(MilestoneType.Publication), "Round not finished.");
+        Ensure(UnsettledTheses.Count == 0, "Unpublished theses.");
+        ArchivedAt = now;
+    }
+
     internal void RequireEditable(DateTimeOffset now) =>
         Ensure(!IsClosed(now) && (OpenedAt is null || now >= OpenedAt), "Round is read-only.");
 
@@ -112,7 +129,8 @@ public sealed class ThesisRound : Entity
         StatusAt(now) == RoundStatus.Open && now >= Date(MilestoneType.RegistrationStart)
         && now < Date(MilestoneType.RegistrationEnd);
 
-    public bool IsClosed(DateTimeOffset now) => now >= Date(MilestoneType.RoundEnd);
+    // Đợt đã lưu trữ hoặc đã qua ngày kết thúc thì mọi thao tác ghi đều bị chặn.
+    public bool IsClosed(DateTimeOffset now) => ArchivedAt is not null || now >= Date(MilestoneType.RoundEnd);
     internal void RequireOpen(DateTimeOffset now) =>
         Ensure(now >= Date(MilestoneType.RegistrationStart) && StatusAt(now) == RoundStatus.Open, "Round not open.");
 }
