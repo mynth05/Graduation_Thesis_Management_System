@@ -1,5 +1,6 @@
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
+using ThesisManagement.Domain.Enums;
 
 namespace ThesisManagement.Application.Statistics;
 
@@ -11,8 +12,9 @@ public interface IStatisticsStore
     // Đợt kèm sinh viên, hạn mức, đồ án, bài nộp, nhận xét và kết quả.
     Task<RoundData> LoadAsync(Guid roundId, CancellationToken token);
 
-    // Khóa đợt, nạp như LoadAsync, chạy thay đổi rồi lưu đợt và nhật ký trong một giao dịch.
-    Task<T> ChangeAsync<T>(Guid roundId, Func<RoundData, (T Value, RoundChange Entry)> change, CancellationToken token);
+    // Khóa đợt, nạp như LoadAsync, chạy thay đổi rồi lưu đợt, nhật ký và thông báo (nếu có) trong một giao dịch.
+    Task<T> ChangeAsync<T>(Guid roundId, Func<RoundData, (T Value, RoundChange Entry, Notification? Notice)> change,
+        CancellationToken token);
 }
 
 // UC20: quản trị xem, xuất thống kê và lưu trữ đợt.
@@ -41,7 +43,24 @@ public sealed class StatisticsService(IStatisticsStore store, ICurrentUser curre
                     string.Join(", ", waiting.Select(t => t.Student.StudentCode).Order()) + ".");
             data.Round.Archive(now);
             return (RoundStatistics.Build(data, strategy, now),
-                new RoundChange(roundId, admin.Id, RoundAction.Archived, now, data.Round.Name));
+                new RoundChange(roundId, admin.Id, RoundAction.Archived, now, data.Round.Name), (Notification?)null);
+        }, token);
+    }
+
+    // Đồ án dừng trước khi bảo vệ: quản trị kết thúc kèm lý do, tính 0 điểm, để đợt lưu trữ được.
+    public Task<RoundStatisticsDto> CloseThesisAsync(Guid roundId, Guid thesisId, string reason,
+        CancellationToken token)
+    {
+        var admin = RoundAccess.Admin(current);
+        return store.ChangeAsync(roundId, data =>
+        {
+            var now = clock.GetUtcNow();
+            var thesis = data.Round.Theses.SingleOrDefault(t => t.Id == thesisId) ?? throw new KeyNotFoundException();
+            thesis.Close(reason, now);
+            return (RoundStatistics.Build(data, strategy, now),
+                new RoundChange(roundId, admin.Id, RoundAction.ThesisClosed, now, thesis.Student.StudentCode),
+                new Notification(thesis.Student.Id, NotificationType.Result,
+                    $"Đồ án đã kết thúc, không bảo vệ. Lý do: {thesis.IneligibilityReason}", now));
         }, token);
     }
 }

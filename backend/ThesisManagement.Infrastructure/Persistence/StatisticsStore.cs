@@ -17,8 +17,8 @@ public sealed class StatisticsStore(ThesisDbContext db) : IStatisticsStore
         return data;
     }
 
-    public async Task<T> ChangeAsync<T>(Guid roundId, Func<RoundData, (T Value, RoundChange Entry)> change,
-        CancellationToken token)
+    public async Task<T> ChangeAsync<T>(Guid roundId, Func<RoundData, (T Value, RoundChange Entry,
+        Notification? Notice)> change, CancellationToken token)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, token);
         try
@@ -27,10 +27,11 @@ public sealed class StatisticsStore(ThesisDbContext db) : IStatisticsStore
             await db.Database.SqlQuery<Guid>($"SELECT Id FROM Rounds WHERE Id = {roundId} FOR UPDATE")
                 .ToListAsync(token);
             var data = await ReadAsync(roundId, token);
-            var (value, entry) = change(data);
+            var (value, entry, notice) = change(data);
             var revision = db.Entry(data.Round).Property<long>("Revision");
             revision.CurrentValue = checked(revision.CurrentValue + 1);
             db.RoundChanges.Add(entry);
+            if (notice is not null) db.Add(notice);
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
             return value;

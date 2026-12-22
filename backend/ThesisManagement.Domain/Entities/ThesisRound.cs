@@ -131,6 +131,8 @@ public sealed class ThesisRound : Entity
 
     // Đợt đã lưu trữ hoặc đã qua ngày kết thúc thì mọi thao tác ghi đều bị chặn.
     public bool IsClosed(DateTimeOffset now) => ArchivedAt is not null || now >= Date(MilestoneType.RoundEnd);
+    // UC15, UC20: sau ngày kết thúc vẫn xử lý nốt kết quả được, cho đến khi đợt lưu trữ.
+    internal void RequireNotArchived() => Ensure(ArchivedAt is null, "Round archived.");
     internal void RequireOpen(DateTimeOffset now) =>
         Ensure(now >= Date(MilestoneType.RegistrationStart) && StatusAt(now) == RoundStatus.Open, "Round not open.");
 }

@@ -67,7 +67,7 @@ public sealed class Result : Entity
     public void Publish(Admin admin, ScoreWeights weights, DateTimeOffset now)
     {
         admin.RequireActive();
-        _thesis.Round.RequireOpen(now);
+        _thesis.Round.RequireNotArchived();
         Ensure(now >= _thesis.Round.Date(MilestoneType.ScoreEntry) &&
             _thesis.Committee is { } panel && now >= panel.End, "Publication too early.");
         Ensure(!IsPublished && _thesis.Status == ThesisStatus.Scheduled &&

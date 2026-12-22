@@ -68,6 +68,21 @@ public sealed class Thesis : Entity
     {
         Round.RequireOpen(now);
         Ensure(Status == ThesisStatus.FinalSubmitted && now >= OfficialReport?.SubmittedAt, "Final report required.");
+        Refuse(reason, now);
+    }
+
+    // UC20: quản trị kết thúc đồ án dừng trước khi bảo vệ để đợt lưu trữ được; tính 0 điểm như đồ án bị từ chối.
+    public void Close(string reason, DateTimeOffset now)
+    {
+        Round.RequireNotArchived();
+        Ensure(now >= Round.Date(MilestoneType.Publication), "Round not finished.");
+        Ensure(Status is ThesisStatus.InProgress or ThesisStatus.FinalSubmitted or ThesisStatus.Eligible
+            or ThesisStatus.UnderReview, "Thesis already defended.");
+        Refuse(reason, now);
+    }
+
+    private void Refuse(string reason, DateTimeOffset now)
+    {
         var trimmed = Required(reason);
         if (trimmed.Length > MaxIneligibilityReasonLength) throw new ArgumentException("Reason too long.");
         IneligibilityReason = trimmed;

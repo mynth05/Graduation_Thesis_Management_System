@@ -169,6 +169,44 @@ public sealed class StatisticsServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service().ArchiveAsync(_round.Id, default));
     }
 
+    // Quên công bố trước RoundEnd: vẫn công bố rồi lưu trữ được, giữ điểm thật.
+    [Fact]
+    public async Task CompleteResultCanBePublishedAtRoundEndThenArchived()
+    {
+        _clock.Now = Day(5);
+        await Assert.ThrowsAsync<ArchiveException>(() => Service().ArchiveAsync(_round.Id, default));
+        _defended.Result.Publish(_admin, new ScoreWeights(0.2m, 0.3m, 0.5m), Day(5));
+        Assert.Equal(Day(5), (await Service().ArchiveAsync(_round.Id, default)).ArchivedAt);
+        Assert.Equal(8m, _defended.Result.ReadPublished().Total);
+    }
+
+    [Fact]
+    public async Task UnfinishedThesisIsClosedWithReasonAndCountsAsZero()
+    {
+        var round = new ThesisRound("Đợt 3", "2026-2027", Dates());
+        var entry = round.Enroll(_admin.CreateStudent("s5", "Student 5", "05"), 8, Start);
+        var quota = round.SetQuota(_supervisor, 1, Start);
+        round.Open(Start);
+        var thesis = entry.Register(quota, Start).Approve(Start);
+        var store = new FakeStore(round);
+        _clock.Now = Day(4);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Service(store: store).CloseThesisAsync(round.Id, thesis.Id, "Không nộp", default));
+
+        _clock.Now = Day(5);
+        var data = await Service(store: store).CloseThesisAsync(round.Id, thesis.Id, "Không nộp", default);
+        Assert.Equal((1, 0m), (data.Refused, data.AverageScore));
+        Assert.Equal(1, data.Scores[0].Count);
+        Assert.Equal(RoundAction.ThesisClosed, Assert.Single(store.Journal).Action);
+        Assert.Equal(thesis.Student.Id, Assert.Single(store.Notices).RecipientId);
+        Assert.NotNull((await Service(store: store).ArchiveAsync(round.Id, default)).ArchivedAt);
+    }
+
+    [Fact]
+    public async Task DefendedThesisCannotBeClosed() =>
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Service().CloseThesisAsync(_round.Id, _defended.Id, "Lý do", default));
+
     [Fact]
     public async Task ExportEscapesCells()
     {
@@ -197,16 +235,18 @@ public sealed class StatisticsServiceTests
     private sealed class FakeStore(ThesisRound round) : IStatisticsStore
     {
         public List<RoundChange> Journal { get; } = [];
+        public List<Notification> Notices { get; } = [];
 
         private RoundData Data => new(round, round.Theses.ToDictionary(t => t.Id, t => t.Result));
 
         public Task<RoundData> LoadAsync(Guid roundId, CancellationToken token) => Task.FromResult(Data);
 
-        public Task<T> ChangeAsync<T>(Guid roundId, Func<RoundData, (T Value, RoundChange Entry)> change,
-            CancellationToken token)
+        public Task<T> ChangeAsync<T>(Guid roundId, Func<RoundData, (T Value, RoundChange Entry,
+            Notification? Notice)> change, CancellationToken token)
         {
-            var (value, entry) = change(Data);
+            var (value, entry, notice) = change(Data);
             Journal.Add(entry);
+            if (notice is not null) Notices.Add(notice);
             return Task.FromResult(value);
         }
     }

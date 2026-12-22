@@ -1,9 +1,13 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ThesisManagement.Application.Authentication;
 using ThesisManagement.Application.Statistics;
 
 namespace ThesisManagement.API.Controllers;
+
+// Lý do kết thúc đồ án dừng trước khi bảo vệ.
+public sealed record CloseThesisInput([Required, MaxLength(1000)] string Reason);
 
 // UC20: thống kê theo đợt và lưu trữ khi kết thúc đợt.
 [ApiController]
@@ -21,4 +25,8 @@ public sealed class StatisticsController(StatisticsService service) : Controller
     [HttpPost("archive")]
     public Task<RoundStatisticsDto> Archive(Guid roundId, CancellationToken token) =>
         service.ArchiveAsync(roundId, token);
+
+    [HttpPost("theses/{thesisId:guid}/close")]
+    public Task<RoundStatisticsDto> CloseThesis(Guid roundId, Guid thesisId, CloseThesisInput input,
+        CancellationToken token) => service.CloseThesisAsync(roundId, thesisId, input.Reason, token);
 }
