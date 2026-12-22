@@ -128,9 +128,15 @@ public sealed class CommitteeRepository(ThesisDbContext db) : ICommitteeReposito
         private ThesisDbContext Db => repository.Context;
         public ThesisRound Round => round;
 
-        public async Task<IReadOnlyList<Lecturer>> LecturersAsync(Guid[] ids, CancellationToken token) =>
-            await Db.DomainUsers.OfType<Lecturer>()
+        public async Task<IReadOnlyList<Lecturer>> LecturersAsync(Guid[] ids, CancellationToken token)
+        {
+            // Khóa giảng viên theo thứ tự Id: hai đợt không cùng xếp một người vào khung giờ trùng nhau.
+            foreach (var id in ids.Order())
+                await Db.Database.SqlQuery<Guid>($"SELECT Id FROM Users WHERE Id = {id} FOR UPDATE")
+                    .ToListAsync(token);
+            return await Db.DomainUsers.OfType<Lecturer>()
                 .Where(l => ids.Contains(l.Id) && managed.Contains(l.Id)).ToListAsync(token);
+        }
 
         public async Task<IReadOnlyList<Thesis>> ThesesAsync(Guid[] ids, CancellationToken token) =>
             await repository.Theses
