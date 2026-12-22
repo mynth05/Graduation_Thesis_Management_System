@@ -731,6 +731,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("CreditLimit")
                         .HasColumnType("int");
 
