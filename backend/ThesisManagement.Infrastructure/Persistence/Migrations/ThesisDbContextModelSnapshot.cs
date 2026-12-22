@@ -682,6 +682,13 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("IneligibilityReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime?>("IneligibleAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<Guid>("RoundId")
                         .HasColumnType("char(36)");
 
@@ -955,6 +962,38 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasIndex("CommitteeId", "At");
 
                     b.ToTable("CommitteeJournal", (string)null);
+                });
+
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.DefenseJournalEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("ThesisId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ThesisId", "At");
+
+                    b.ToTable("DefenseJournal", (string)null);
                 });
 
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.FilePart", b =>
@@ -1790,6 +1829,21 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasOne("ThesisManagement.Domain.Entities.Committee", null)
                         .WithMany()
                         .HasForeignKey("CommitteeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.DefenseJournalEntry", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Thesis", null)
+                        .WithMany()
+                        .HasForeignKey("ThesisId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -10,6 +10,7 @@ using ThesisManagement.API;
 using ThesisManagement.API.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Infrastructure.Persistence;
+using ThesisManagement.Application.Defense;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,6 +33,13 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<ChatService>();
     builder.Services.AddScoped<IRoundDirectory, RoundDirectory>();
     builder.Services.AddScoped<SupervisionRepository>();
+    builder.Services.AddScoped<DefenseRepository>();
+    builder.Services.AddScoped<IDefenseRepository>(sp => sp.GetRequiredService<DefenseRepository>());
+    builder.Services.AddScoped<IDefenseJournal>(sp => sp.GetRequiredService<DefenseRepository>());
+    builder.Services.AddScoped<IDefenseObserver, DefenseAlerts>();
+    builder.Services.AddScoped<IDefenseObserver, DefenseAudit>();
+    builder.Services.AddScoped<DefensePublisher>();
+    builder.Services.AddScoped<DefenseEligibilityService>();
     builder.Services.AddScoped<ISupervisionRepository>(sp => sp.GetRequiredService<SupervisionRepository>());
     builder.Services.AddScoped<IRegistrationJournal>(sp => sp.GetRequiredService<SupervisionRepository>());
     builder.Services.AddScoped<IRegistrationObserver, RegistrationAlerts>();
@@ -117,6 +125,14 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
+
+if (app.Environment.IsDevelopment() && args.Contains("--seed-dev"))
+{
+    var password = app.Configuration["Seed:Password"]
+        ?? throw new InvalidOperationException("Cần đặt biến môi trường Seed__Password trước khi seed.");
+    await DevelopmentSeed.RunAsync(app.Services, password);
+    return;
+}
 
 app.Run();
 

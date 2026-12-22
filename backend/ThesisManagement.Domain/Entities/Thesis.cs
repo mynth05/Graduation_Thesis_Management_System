@@ -23,6 +23,8 @@ public sealed class Thesis : Entity
 
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? EligibleAt { get; private set; }
+    public string? IneligibilityReason { get; private set; }
+    public DateTimeOffset? IneligibleAt { get; private set; }
     public Student Student { get; private set; } = null!;
     public Lecturer Supervisor { get; private set; } = null!;
     public ThesisRound Round { get; private set; } = null!;
@@ -58,6 +60,21 @@ public sealed class Thesis : Entity
         _status = ThesisStatus.Eligible;
     }
 
+    public const int MaxIneligibilityReasonLength = 1000;
+
+    // Quyết định khóa bản báo cáo cuối hiện tại: sau đó sinh viên không nộp lại được
+    // (SubmitFinal chỉ nhận khi trạng thái là InProgress hoặc FinalSubmitted).
+    public void RejectEligibility(string reason, DateTimeOffset now)
+    {
+        Round.RequireOpen(now);
+        Ensure(Status == ThesisStatus.FinalSubmitted && now >= OfficialReport?.SubmittedAt, "Final report required.");
+        var trimmed = Required(reason);
+        if (trimmed.Length > MaxIneligibilityReasonLength) throw new ArgumentException("Reason too long.");
+        IneligibilityReason = trimmed;
+        IneligibleAt = now;
+        _status = ThesisStatus.NotEligible;
+    }
+    
     public ReviewAssignment AssignReviewer(Lecturer reviewer, DateTimeOffset now)
     {
         Round.RequireOpen(now);

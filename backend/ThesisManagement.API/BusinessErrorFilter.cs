@@ -21,10 +21,12 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             ThesisManagement.Application.Catalog.CatalogException ex => (409, ex.Message),
             ThesisManagement.Application.Accounts.AccountException ex => (409, ex.Message),
             RoundConcurrencyException ex => (409, ex.Message),
+            ThesisManagement.Application.Defense.ReportChangedException ex => (409, ex.Message),
             InvalidOperationException { Message: "Quota exhausted." } => (409, "Giảng viên đã hết hạn mức."),
             InvalidOperationException { Message: "Registration closed." } => (409, "Ngoài thời gian đăng ký."),
             InvalidOperationException { Message: "Missing or excess credits." } => (409, "Chưa đủ điều kiện tín chỉ."),
             InvalidOperationException { Message: "Already registered." } => (409, "Đã gửi đăng ký hoặc có đồ án."),
+<<<<<<< HEAD
             InvalidOperationException { Message: "Reviewer is supervisor." } => (409, "Giảng viên phản biện không được là giảng viên hướng dẫn."),
             InvalidOperationException { Message: "Thesis not eligible." } => (409, "Đồ án chưa đủ điều kiện bảo vệ hoặc đã có giảng viên phản biện."),
             InvalidOperationException { Message: "Review period closed." } => (409, "Đã hết hạn phân công phản biện."),
@@ -44,6 +46,9 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Publication too early." } => (409, "Chưa hết hạn nhập điểm hoặc buổi bảo vệ chưa kết thúc."),
             InvalidOperationException { Message: "Unpublished result." } => (409, "Kết quả chưa được công bố."),
             InvalidOperationException { Message: "Unknown score." } => (404, "Không tìm thấy điểm cần hiệu chỉnh."),
+=======
+            InvalidOperationException { Message: "Final report required." } => (409, "Đồ án chưa nộp báo cáo cuối hoặc đã được xác nhận."),
+>>>>>>> feature/defense-eligibility-service
             InvalidOperationException => (409, "Trạng thái hiện tại không cho phép thao tác này."),
             _ => (0, "")
         };
