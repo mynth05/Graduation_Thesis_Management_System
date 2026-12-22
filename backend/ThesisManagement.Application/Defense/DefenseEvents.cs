@@ -39,8 +39,8 @@ public sealed class DefenseAlerts(IDefenseJournal journal) : IDefenseObserver
     {
         var body = change.Status switch
         {
-            TThesisStatus.NotEligible => "Đồ án không được bảo vệ.",
-            ThesisStatus.NotEligible => $"Đồ án không được bảo vệ. Lý do: {change.Reason}",
+            ThesisStatus.Eligible => "Đồ án đủ điều kiện bảo vệ.",
+            ThesisStatus.NotEligible => $"Đồ án không được bảo vệ.",
             _ => throw new ArgumentOutOfRangeException(nameof(change))
         };
         var reason = change.Status == ThesisStatus.NotEligible ? $" Lý do: {change.Reason}" : "";
