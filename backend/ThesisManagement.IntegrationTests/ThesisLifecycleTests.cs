@@ -203,6 +203,65 @@ public sealed class ThesisLifecycleTests
             thesis.Round.Id, thesis.Id, new CorrectionInput(ScoreType.Supervisor, _supervisor.Id, 9, "Sửa"), default));
     }
 
+    private sealed class Files : IPrivateFiles
+    {
+        public Task<FileRef> StageAsync(Upload input, long limit, bool pdfOnly, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task<Download> ReadAsync(FileRef file, CancellationToken token) =>
+            Task.FromResult(new Download(file, []));
+    }
+
+    // UC22: thành viên đọc được hồ sơ và đánh giá; người ngoài và người đã bị thay thì không.
+    [MySqlFact]
+    public async Task OnlyCurrentCommitteeMembersReadDossier()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var thesis = Reviewed("01");
+        var spare = _admin.CreateLecturer("spare", "Spare", _chair.Department);
+        await SaveAsync(database, thesis);
+        await using (var db = database.CreateContext())
+        {
+            db.Attach(_chair.Department);
+            db.Add(spare);
+            db.Roster.Add(new RosterEntry(_admin.Id, "2026", spare.Id));
+            await db.SaveChangesAsync();
+        }
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, thesis);
+
+        async Task<T> Read<T>(Lecturer lecturer, Func<CommitteeDossierService, Task<T>> read)
+        {
+            await using var db = database.CreateContext();
+            return await read(new CommitteeDossierService(new CommitteeDossierRepository(db),
+                new Actor(lecturer), new Files()));
+        }
+
+        var item = Assert.Single(await Read(_chair, s => s.AssignedAsync(default)));
+        Assert.Equal((thesis.Id, Day(7.5)), (item.ThesisId, item.Start));
+        var dossier = await Read(_chair, s => s.DossierAsync(thesis.Id, default));
+        Assert.Equal(("reviewer", "Tốt", "Ít dữ liệu", "Vì sao?"),
+            (dossier.ReviewerName, dossier.Strengths, dossier.Weaknesses, dossier.Questions));
+        Assert.Equal("key", (await Read(_chair, s => s.DownloadFinalAsync(thesis.Id, default))).File.StorageKey);
+        Assert.Empty(await Read(spare, s => s.AssignedAsync(default)));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => Read(spare, s => s.DossierAsync(thesis.Id, default)));
+
+        // Thay chủ tịch: người cũ mất quyền, người mới xem được.
+        await using (var db = database.CreateContext())
+        {
+            var repository = new CommitteeRepository(db);
+            var committeeId = await db.Set<Committee>().Select(c => c.Id).SingleAsync();
+            await new CommitteeService(repository, new Actor(_admin), _clock, new CommitteePublisher([]))
+                .ChangeMembersAsync(thesis.Round.Id, committeeId, new MembersInput(
+                [
+                    new(spare.Id, CommitteeRole.Chair), new(_secretary.Id, CommitteeRole.Secretary),
+                    new(_reviewer.Id, CommitteeRole.Member)
+                ]), default);
+        }
+        Assert.Equal(thesis.Id, (await Read(spare, s => s.DossierAsync(thesis.Id, default))).ThesisId);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => Read(_chair, s => s.DossierAsync(thesis.Id, default)));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => Read(_chair, s => s.DownloadFinalAsync(thesis.Id, default)));
+    }
+
     // UC20: sinh viên không nộp báo cáo cuối không làm kẹt đợt.
     [MySqlFact]
     public async Task UnfinishedThesisIsClosedThenRoundIsArchived()

@@ -75,6 +75,8 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<ICommitteeObserver, CommitteeAudit>();
     builder.Services.AddScoped<CommitteePublisher>();
     builder.Services.AddScoped<CommitteeService>();
+    builder.Services.AddScoped<ICommitteeDossierStore, CommitteeDossierRepository>();
+    builder.Services.AddScoped<CommitteeDossierService>();
     // Strategy tổng hợp điểm hội đồng; đổi sang MedianOfThreeSheets nếu khoa quy định lấy trung vị.
     builder.Services.AddSingleton<ThesisManagement.Domain.Entities.IDefenseScoreStrategy,
         ThesisManagement.Domain.Entities.AverageOfThreeSheets>();
