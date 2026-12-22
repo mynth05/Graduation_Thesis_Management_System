@@ -18,6 +18,8 @@ public abstract class User : Entity
     public string AccountName { get; private set; } = null!;
     public string FullName { get; private set; } = null!;
     public AccountStatus Status { get; private set; }
+    // UC17: quản trị sửa họ tên.
+    public void Rename(string fullName) => FullName = Required(fullName);
     public void Disable() => Status = AccountStatus.Disabled;
     public void Activate() => Status = AccountStatus.Active;
 
@@ -42,6 +44,9 @@ public sealed class Lecturer : User
         Department = department ?? throw new ArgumentNullException(nameof(department));
 
     public Department Department { get; private set; } = null!;
+    // UC17: quản trị chuyển bộ môn.
+    public void MoveTo(Department department) =>
+        Department = department ?? throw new ArgumentNullException(nameof(department));
 }
 
 public sealed class Admin : User
