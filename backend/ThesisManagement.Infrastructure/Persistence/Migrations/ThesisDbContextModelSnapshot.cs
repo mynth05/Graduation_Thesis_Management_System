@@ -814,6 +814,34 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.AccountJournalEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId");
+
+                    b.HasIndex("AccountId", "At");
+
+                    b.ToTable("AccountJournal", (string)null);
+                });
+
             modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.CommitteeJournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1626,6 +1654,21 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.HasOne("ThesisManagement.Domain.Entities.User", null)
                         .WithOne()
                         .HasForeignKey("ThesisManagement.Infrastructure.Authentication.IdentityAccount", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ThesisManagement.Infrastructure.Persistence.AccountJournalEntry", b =>
+                {
+                    b.HasOne("ThesisManagement.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ThesisManagement.Domain.Entities.Admin", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
