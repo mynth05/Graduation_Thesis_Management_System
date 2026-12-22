@@ -11,7 +11,7 @@ using ThesisManagement.Infrastructure.Persistence;
 namespace ThesisManagement.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ThesisDbContext))]
-    [Migration("20261222085353_CatalogManagement")]
+    [Migration("20261222091104_CatalogManagement")]
     partial class CatalogManagement
     {
         /// <inheritdoc />
@@ -1189,12 +1189,6 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DepartmentId");
 
-                    b.ToTable("Users", t =>
-                        {
-                            t.Property("DepartmentId")
-                                .HasColumnName("Lecturer_DepartmentId");
-                        });
-
                     b.HasDiscriminator().HasValue("Lecturer");
                 });
 
@@ -1202,18 +1196,18 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 {
                     b.HasBaseType("ThesisManagement.Domain.Entities.User");
 
-                    b.Property<Guid?>("DepartmentId")
-                        .HasColumnType("char(36)");
-
                     b.Property<string>("StudentCode")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
-                    b.HasIndex("DepartmentId");
+                    b.Property<Guid?>("StudentDepartmentId")
+                        .HasColumnType("char(36)");
 
                     b.HasIndex("StudentCode")
                         .IsUnique();
+
+                    b.HasIndex("StudentDepartmentId");
 
                     b.HasDiscriminator().HasValue("Student");
                 });
@@ -1908,7 +1902,8 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("ThesisManagement.Domain.Entities.Department", "Department")
                         .WithMany()
-                        .HasForeignKey("DepartmentId");
+                        .HasForeignKey("StudentDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Department");
                 });

@@ -11,12 +11,8 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Users_Departments_DepartmentId",
-                table: "Users");
-
             migrationBuilder.AddColumn<Guid>(
-                name: "Lecturer_DepartmentId",
+                name: "StudentDepartmentId",
                 table: "Users",
                 type: "char(36)",
                 nullable: true);
@@ -82,9 +78,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Users_Lecturer_DepartmentId",
+                name: "IX_Users_StudentDepartmentId",
                 table: "Users",
-                column: "Lecturer_DepartmentId");
+                column: "StudentDepartmentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Departments_Code",
@@ -122,16 +118,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 onDelete: ReferentialAction.Restrict);
 
             migrationBuilder.AddForeignKey(
-                name: "FK_Users_Departments_DepartmentId",
+                name: "FK_Users_Departments_StudentDepartmentId",
                 table: "Users",
-                column: "DepartmentId",
-                principalTable: "Departments",
-                principalColumn: "Id");
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_Users_Departments_Lecturer_DepartmentId",
-                table: "Users",
-                column: "Lecturer_DepartmentId",
+                column: "StudentDepartmentId",
                 principalTable: "Departments",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.Restrict);
@@ -145,11 +134,7 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 table: "Departments");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_Users_Departments_DepartmentId",
-                table: "Users");
-
-            migrationBuilder.DropForeignKey(
-                name: "FK_Users_Departments_Lecturer_DepartmentId",
+                name: "FK_Users_Departments_StudentDepartmentId",
                 table: "Users");
 
             migrationBuilder.DropTable(
@@ -159,7 +144,7 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 name: "Faculties");
 
             migrationBuilder.DropIndex(
-                name: "IX_Users_Lecturer_DepartmentId",
+                name: "IX_Users_StudentDepartmentId",
                 table: "Users");
 
             migrationBuilder.DropIndex(
@@ -171,7 +156,7 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                 table: "Departments");
 
             migrationBuilder.DropColumn(
-                name: "Lecturer_DepartmentId",
+                name: "StudentDepartmentId",
                 table: "Users");
 
             migrationBuilder.DropColumn(
@@ -185,14 +170,6 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
             migrationBuilder.DropColumn(
                 name: "IsRetired",
                 table: "Departments");
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_Users_Departments_DepartmentId",
-                table: "Users",
-                column: "DepartmentId",
-                principalTable: "Departments",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
         }
     }
 }
