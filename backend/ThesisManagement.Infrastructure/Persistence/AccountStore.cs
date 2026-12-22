@@ -53,12 +53,12 @@ public sealed class AccountStore(ThesisDbContext db, UserManager<IdentityAccount
     public async Task<IReadOnlyList<AccountDto>> ListAsync(Guid adminId, CancellationToken token)
     {
         var managed = Managed(adminId);
-        var users = await db.DomainUsers.AsNoTracking().Include(u => ((Lecturer)u).Department)
+        var users = await db.DomainUsers.AsNoTracking()
+            .Include(u => ((Lecturer)u).Department).Include(u => ((Student)u).Department)
             .Where(u => managed.Contains(u.Id)).OrderBy(u => u.AccountName).ToListAsync(token);
         var emails = await db.Users.AsNoTracking().Where(a => managed.Contains(a.Id))
             .ToDictionaryAsync(a => a.Id, a => a.Email!, token);
-        return users.Select(u => new AccountDto(u.Id, u.AccountName, u.FullName, emails.GetValueOrDefault(u.Id, ""),
-            AccountRoles.For(u), (u as Lecturer)?.Department.Name, u.Status.ToString())).ToArray();
+        return users.Select(u => AccountDto.From(u, emails.GetValueOrDefault(u.Id, ""))).ToArray();
     }
 
     public async Task<T> ChangeAsync<T>(Func<IAccountWorkspace, Task<T>> change, CancellationToken token)
@@ -85,15 +85,18 @@ public sealed class AccountStore(ThesisDbContext db, UserManager<IdentityAccount
     public async Task<ManagedAccount?> FindAsync(Guid accountId, Guid adminId, CancellationToken token)
     {
         var managed = Managed(adminId);
-        var user = await db.DomainUsers.Include(u => ((Lecturer)u).Department)
+         var user = await db.DomainUsers
+            .Include(u => ((Lecturer)u).Department).Include(u => ((Student)u).Department)
             .SingleOrDefaultAsync(u => u.Id == accountId && managed.Contains(u.Id), token);
         var identity = user is null ? null : await manager.FindByIdAsync(accountId.ToString());
         return user is null || identity is null ? null : new(user, identity.Email!);
     }
 
-    public Task<Department?> DepartmentAsync(string name, CancellationToken token) =>
-        db.Departments.Where(d => d.Name == name).OrderBy(d => d.Id).FirstOrDefaultAsync(token);
-
+    public Task<Department?> DepartmentAsync(string codeOrName, Guid? currentId, CancellationToken token) =>
+        db.Departments.Where(d => (d.Code == codeOrName || d.Name == codeOrName) &&
+                (!d.IsRetired || d.Id == currentId))
+            .OrderByDescending(d => d.Code == codeOrName).ThenBy(d => d.Id).FirstOrDefaultAsync(token);
+            
     public Task<bool> CodeTakenAsync(string code, CancellationToken token) => db.DomainUsers.AnyAsync(u =>
         u.AccountName == code || (u is Student && ((Student)u).StudentCode == code), token);
 

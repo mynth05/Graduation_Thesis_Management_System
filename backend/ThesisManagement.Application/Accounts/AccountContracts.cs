@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Authentication;
 using System.Text.Json.Serialization;
 using ThesisManagement.Domain.Entities;
 
@@ -11,7 +12,18 @@ public enum AccountAction { Created, Edited, Locked, Unlocked, PasswordReset }
 public sealed record AccountInput(string FullName, string Code, string Email, AccountKind Kind, string? Department);
 public sealed record AccountEdit(string FullName, string Email, string? Department);
 public sealed record AccountDto(Guid Id, string Code, string FullName, string Email, string Role,
-    string? Department, string Status);
+    string? Department, string Status)
+{
+    public static AccountDto From(User user, string email) => new(user.Id, user.AccountName, user.FullName, email,
+        AccountRoles.For(user), DepartmentOf(user)?.Name, user.Status.ToString());
+
+    public static Department? DepartmentOf(User user) => user switch
+    {
+        Lecturer lecturer => lecturer.Department,
+        Student student => student.Department,
+        _ => null
+    };
+}
 public sealed record CreatedAccount(AccountDto Account, string InitialPassword);
 public sealed record NewPassword(string Password);
 
@@ -32,7 +44,8 @@ public sealed record ManagedAccount(User User, string Email);
 public interface IAccountWorkspace
 {
     Task<ManagedAccount?> FindAsync(Guid accountId, Guid adminId, CancellationToken token);
-    Task<Department?> DepartmentAsync(string name, CancellationToken token);
+    // Tìm theo mã hoặc tên. Bộ môn ngừng sử dụng chỉ trả về nếu là currentId.
+    Task<Department?> DepartmentAsync(string codeOrName, Guid? currentId, CancellationToken token);
     Task<bool> CodeTakenAsync(string code, CancellationToken token);
     Task<bool> EmailTakenAsync(string email, Guid? exceptId, CancellationToken token);
     Task CreateAsync(User user, string email, string password, Guid adminId, string academicYear,

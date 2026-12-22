@@ -1,10 +1,5 @@
 namespace ThesisManagement.Domain.Entities;
 
-public sealed class Department(string name) : Entity
-{
-    public string Name { get; private set; } = Required(name);
-}
-
 public abstract class User : Entity
 {
     private protected User() { }
@@ -30,10 +25,19 @@ public sealed class Student : User
 {
     private Student() { }
 
-    internal Student(string account, string name, string studentCode) : base(account, name) =>
+    internal Student(string account, string name, string studentCode, Department? department) : base(account, name)
+    {
         StudentCode = Required(studentCode);
+        Department = department;
+    }
 
     public string StudentCode { get; private set; } = null!;
+
+    // Sinh viên tạo trước UC18 có thể chưa có bộ môn.
+    public Department? Department { get; private set; }
+
+    public void MoveTo(Department department) =>
+        Department = department ?? throw new ArgumentNullException(nameof(department));
 }
 
 public sealed class Lecturer : User
@@ -55,10 +59,10 @@ public sealed class Admin : User
 
     public Admin(string account, string name) : base(account, name) { }
 
-    public Student CreateStudent(string login, string fullName, string code)
+    public Student CreateStudent(string login, string fullName, string code, Department? department = null)
     {
         RequireActive();
-        return new Student(login, fullName, code);
+        return new Student(login, fullName, code, department);
     }
 
     public Lecturer CreateLecturer(string login, string fullName, Department department)

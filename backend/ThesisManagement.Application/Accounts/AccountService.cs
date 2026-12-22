@@ -43,8 +43,10 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
             var name = Text(input.FullName, 255, "họ tên");
             var email = Email(input.Email);
             if (await work.EmailTakenAsync(email, accountId, token)) throw new AccountException("Email đã được sử dụng.");
-            if (account.User is Lecturer lecturer)
-                lecturer.MoveTo(await DepartmentAsync(work, input.Department, token));
+            var department = await DepartmentAsync(work, input.Department,
+                AccountDto.DepartmentOf(account.User)?.Id, token);
+            if (account.User is Lecturer lecturer) lecturer.MoveTo(department);
+            else if (account.User is Student student) student.MoveTo(department);
             account.User.Rename(name);
             if (email != account.Email) await work.ChangeEmailAsync(accountId, email);
             return Describe(account.User, email);
@@ -82,11 +84,11 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
             var email = Email(input.Email);
             if (await work.CodeTakenAsync(code, token)) throw new AccountException("Mã đã được sử dụng.");
             if (await work.EmailTakenAsync(email, null, token)) throw new AccountException("Email đã được sử dụng.");
+            var department = await DepartmentAsync(work, input.Department, null, token);
             User user = input.Kind switch
             {
-                AccountKind.Student => admin.CreateStudent(code, name, code),
-                AccountKind.Lecturer => admin.CreateLecturer(code, name,
-                    await DepartmentAsync(work, input.Department, token)),
+                AccountKind.Student => admin.CreateStudent(code, name, code, department),
+                AccountKind.Lecturer => admin.CreateLecturer(code, name, department),
                 _ => throw new AccountException("Loại tài khoản không hợp lệ.")
             };
             var password = GeneratePassword();
@@ -108,10 +110,10 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
         }, token);
     }
 
-    private static async Task<Department> DepartmentAsync(IAccountWorkspace work, string? name,
-        CancellationToken token) =>
-        await work.DepartmentAsync(Text(name, 255, "bộ môn"), token)
-        ?? throw new AccountException("Không tìm thấy bộ môn.");
+    private static async Task<Department> DepartmentAsync(IAccountWorkspace work, string? value,
+        Guid? currentId, CancellationToken token) =>
+        await work.DepartmentAsync(Text(value, 255, "bộ môn"), currentId, token)
+        ?? throw new AccountException("Không tìm thấy bộ môn hoặc bộ môn đã ngừng sử dụng.");
 
     private string Email(string? value)
     {
@@ -130,6 +132,5 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
     private static string GeneratePassword() => RandomNumberGenerator.GetString(
         "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", 14) + "aA1!";
 
-    private static AccountDto Describe(User user, string email) => new(user.Id, user.AccountName, user.FullName,
-        email, AccountRoles.For(user), (user as Lecturer)?.Department.Name, user.Status.ToString());
+    private static AccountDto Describe(User user, string email) => AccountDto.From(user, email);
 }

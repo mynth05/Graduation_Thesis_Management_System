@@ -14,7 +14,7 @@ public sealed class AccountServiceTests
         TimeProvider.System, new CampusEmailPolicy(["campus.test"]));
 
     private static AccountInput Student(string code = "001", string email = "s@campus.test") =>
-        new("Sinh viên", code, email, AccountKind.Student, null);
+        new("Sinh viên", code, email, AccountKind.Student, "CNTT");
 
     [Fact]
     public async Task CreateReturnsActiveAccountWithPasswordAndJournal()
@@ -50,8 +50,8 @@ public sealed class AccountServiceTests
     {
         const string csv = """
             FullName,Code,Email,Type,Department
-            An,001,an@campus.test,Student,
-            Bình,002,an@campus.test,Student,
+            An,001,an@campus.test,Student,CNTT
+            Bình,002,an@campus.test,Student,CNTT
             Chi,GV1,chi@campus.test,Lecturer,CNTT
             Dung,GV2,dung@campus.test,Lecturer,Không có
             Em,003,em@campus.test,Admin,
@@ -74,7 +74,7 @@ public sealed class AccountServiceTests
     public async Task EditChangesNameAndEmail()
     {
         var id = (await Service().CreateAsync("2026-2027", Student(), default)).Account.Id;
-        var edited = await Service().EditAsync(id, new("Tên mới", "moi@campus.test", null), default);
+        var edited = await Service().EditAsync(id, new("Tên mới", "moi@campus.test", "CNTT"), default);
         Assert.Equal(("Tên mới", "moi@campus.test"), (edited.FullName, edited.Email));
     }
 
@@ -113,7 +113,7 @@ public sealed class AccountServiceTests
         public Task<T> ChangeAsync<T>(Func<IAccountWorkspace, Task<T>> change, CancellationToken token) => change(this);
         public Task<ManagedAccount?> FindAsync(Guid id, Guid adminId, CancellationToken token) =>
             Task.FromResult(Accounts.GetValueOrDefault(id));
-        public Task<Department?> DepartmentAsync(string name, CancellationToken token) =>
+        public Task<Department?> DepartmentAsync(string name, Guid? currentId, CancellationToken token) =>
             Task.FromResult(name == _department.Name ? _department : null);
         public Task<bool> CodeTakenAsync(string code, CancellationToken token) =>
             Task.FromResult(Accounts.Values.Any(a => a.User.AccountName == code));
