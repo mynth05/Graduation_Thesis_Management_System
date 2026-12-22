@@ -18,6 +18,7 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             UnauthorizedAccessException => (403, "Không có quyền truy cập."),
             KeyNotFoundException => (404, "Không tìm thấy dữ liệu trong phạm vi truy cập."),
             ArgumentException => (400, "Dữ liệu không hợp lệ."),
+            ThesisManagement.Application.Statistics.ArchiveException ex => (409, ex.Message),
             ThesisManagement.Application.Catalog.CatalogException ex => (409, ex.Message),
             ThesisManagement.Application.Accounts.AccountException ex => (409, ex.Message),
             RoundConcurrencyException ex => (409, ex.Message),
