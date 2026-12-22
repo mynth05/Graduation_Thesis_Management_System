@@ -103,7 +103,9 @@ public sealed class ReviewAssignmentRepository(ThesisDbContext db)
             // Khóa dòng đồ án để hai quản trị không cùng phân công một đồ án.
             await db.Database.SqlQuery<Guid>($"SELECT Id FROM Theses WHERE Id = {thesisId} FOR UPDATE")
                 .ToListAsync(token);
-            var thesis = await Theses.Include("_chats").SingleOrDefaultAsync(t => t.Id == thesisId, token)
+            var thesis = await Theses.Include("_chats")
+                .Include(t => t.Progress).Include("Progress._comment")
+                .SingleOrDefaultAsync(t => t.Id == thesisId,             token)
                 ?? throw new KeyNotFoundException();
             var managed = Managed(adminId, thesis.Round.AcademicYear);
             if (!await managed.ContainsAsync(thesis.Student.Id, token)) throw new KeyNotFoundException();
