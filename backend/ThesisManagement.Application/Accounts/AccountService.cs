@@ -7,7 +7,7 @@ namespace ThesisManagement.Application.Accounts;
 
 // UC17: quản trị tạo, nhập từ tệp, sửa, khóa, mở khóa tài khoản và cấp lại mật khẩu.
 public sealed class AccountService(IAccountStore store, ICurrentUser current, TimeProvider clock,
-    CampusEmailPolicy emails)
+    CampusEmailPolicy emails, AccountImportLimits limits)
 {
     private Admin Admin() => RoundAccess.ActiveUser(current) as Admin ?? throw new UnauthorizedAccessException();
 
@@ -26,7 +26,7 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
     {
         var admin = Admin();
         var year = Text(academicYear, 32, "năm học");
-        var parsed = AccountFileReader.Read(file, token);
+        var parsed = AccountFileReader.Read(file, limits.MaxRows, token);
         var created = new List<CreatedAccount>();
         var errors = parsed.Errors.ToList();
         foreach (var row in parsed.Rows)
@@ -43,8 +43,9 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
             var name = Text(input.FullName, 255, "họ tên");
             var email = Email(input.Email);
             if (await work.EmailTakenAsync(email, accountId, token)) throw new AccountException("Email đã được sử dụng.");
-            var department = await DepartmentAsync(work, input.Department,
-                AccountDto.DepartmentOf(account.User)?.Id, token);
+            var department = await work.DepartmentAsync(
+                input.DepartmentId ?? throw new AccountException("Thiếu bộ môn."),
+                AccountDto.DepartmentOf(account.User)?.Id, token) ?? throw NoDepartment();
             if (account.User is Lecturer lecturer) lecturer.MoveTo(department);
             else if (account.User is Student student) student.MoveTo(department);
             account.User.Rename(name);
@@ -84,7 +85,8 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
             var email = Email(input.Email);
             if (await work.CodeTakenAsync(code, token)) throw new AccountException("Mã đã được sử dụng.");
             if (await work.EmailTakenAsync(email, null, token)) throw new AccountException("Email đã được sử dụng.");
-            var department = await DepartmentAsync(work, input.Department, null, token);
+            var department = await work.DepartmentAsync(Text(input.Department, 255, "bộ môn"), token)
+                ?? throw NoDepartment();
             User user = input.Kind switch
             {
                 AccountKind.Student => admin.CreateStudent(code, name, code, department),
@@ -110,10 +112,8 @@ public sealed class AccountService(IAccountStore store, ICurrentUser current, Ti
         }, token);
     }
 
-    private static async Task<Department> DepartmentAsync(IAccountWorkspace work, string? value,
-        Guid? currentId, CancellationToken token) =>
-        await work.DepartmentAsync(Text(value, 255, "bộ môn"), currentId, token)
-        ?? throw new AccountException("Không tìm thấy bộ môn hoặc bộ môn đã ngừng sử dụng.");
+    private static AccountException NoDepartment() =>
+        new("Không tìm thấy bộ môn hoặc bộ môn đã ngừng sử dụng.");
 
     private string Email(string? value)
     {

@@ -7,7 +7,7 @@ public static class AccountFileReader
 {
     private static readonly string[] Header = ["FullName", "Code", "Email", "Type", "Department"];
 
-    public static AccountFile Read(TextReader input, CancellationToken token)
+    public static AccountFile Read(TextReader input, int maxRows, CancellationToken token)
     {
         var rows = new List<AccountRow>();
         var errors = new List<AccountError>();
@@ -28,6 +28,9 @@ public static class AccountFileReader
                 continue;
             }
 
+            // Vượt giới hạn thì từ chối cả tệp, chưa tài khoản nào được tạo.
+            if (rows.Count + errors.Count >= maxRows)
+                throw new AccountException($"Tệp vượt quá {maxRows} dòng dữ liệu.");
             if (fields is not [var name, var code, var email, var type, var department])
                 errors.Add(new(line, "Dòng CSV cần đúng 5 cột."));
             else if (Kind(type) is not { } kind)

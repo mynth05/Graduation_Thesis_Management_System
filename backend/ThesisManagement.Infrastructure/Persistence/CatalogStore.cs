@@ -106,8 +106,15 @@ public sealed class CatalogStore(ThesisDbContext db) : ICatalogStore, ICatalogWo
         }
     }
 
-    public Task<CatalogItem?> FindAsync(CatalogKind kind, Guid id, CancellationToken token) =>
-        Items(kind).SingleOrDefaultAsync(i => i.Id == id, token);
+    // Khóa dòng danh mục trước khi đọc: trạng thái ngừng sử dụng không đổi cho đến khi giao dịch kết thúc.
+    public async Task<CatalogItem?> FindAsync(CatalogKind kind, Guid id, CancellationToken token)
+    {
+        var row = kind == CatalogKind.Faculty
+            ? db.Database.SqlQuery<Guid>($"SELECT Id FROM Faculties WHERE Id = {id} FOR UPDATE")
+            : db.Database.SqlQuery<Guid>($"SELECT Id FROM Departments WHERE Id = {id} FOR UPDATE");
+        await row.ToListAsync(token);
+        return await Items(kind).SingleOrDefaultAsync(i => i.Id == id, token);
+    }
 
     public Task<bool> CodeTakenAsync(CatalogKind kind, string code, Guid? exceptId, CancellationToken token) =>
         Items(kind).AnyAsync(i => i.Code == code && i.Id != exceptId, token);

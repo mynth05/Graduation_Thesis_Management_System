@@ -90,6 +90,8 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IResultJournal>(sp => sp.GetRequiredService<ResultRepository>());
     builder.Services.AddScoped<ResultService>();
     builder.Services.AddScoped<IAccountStore, AccountStore>();
+    builder.Services.AddSingleton(builder.Configuration.GetSection("AccountImport").Get<AccountImportLimits>()
+        ?? new AccountImportLimits());
     builder.Services.AddScoped<AccountService>();
     builder.Services.AddScoped<ICatalogStore, CatalogStore>();
     builder.Services.AddScoped<CatalogService>();

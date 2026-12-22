@@ -11,7 +11,7 @@ public sealed class AccountServiceTests
     private readonly FakeStore _store = new();
 
     private AccountService Service(User? user = null) => new(_store, new Current(user ?? _admin),
-        TimeProvider.System, new CampusEmailPolicy(["campus.test"]));
+        TimeProvider.System, new CampusEmailPolicy(["campus.test"]), new AccountImportLimits(MaxRows: 5));
 
     private static AccountInput Student(string code = "001", string email = "s@campus.test") =>
         new("Sinh viên", code, email, AccountKind.Student, "CNTT");
@@ -61,6 +61,27 @@ public sealed class AccountServiceTests
         Assert.Equal([3L, 5L, 6L], result.Errors.Select(e => e.Line));
     }
 
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    public async Task ImportRejectsWholeFileOverRowLimit(int count, bool accepted)
+    {
+        var csv = "FullName,Code,Email,Type,Department\n" + string.Join("\n", Enumerable.Range(1, count)
+            .Select(i => $"SV {i},{i},s{i}@campus.test,Student,CNTT"));
+        var import = () => Service().ImportAsync("2026-2027", new StringReader(csv), default);
+        if (accepted) Assert.Equal(count, (await import()).Created.Count);
+        else await Assert.ThrowsAsync<AccountException>(import);
+        Assert.Equal(accepted ? count : 0, _store.Accounts.Count);
+    }
+
+    [Fact]
+    public void ImportSizeIsLimited()
+    {
+        var limits = new AccountImportLimits(MaxBytes: 1024);
+        limits.RequireSize(1024);
+        Assert.Throws<AccountException>(() => limits.RequireSize(1025));
+    }
+
     [Fact]
     public async Task LockEndsSessionsAndUnlockRestores()
     {
@@ -73,8 +94,9 @@ public sealed class AccountServiceTests
     [Fact]
     public async Task EditChangesNameAndEmail()
     {
-        var id = (await Service().CreateAsync("2026-2027", Student(), default)).Account.Id;
-        var edited = await Service().EditAsync(id, new("Tên mới", "moi@campus.test", "CNTT"), default);
+        var account = (await Service().CreateAsync("2026-2027", Student(), default)).Account;
+        var edited = await Service().EditAsync(account.Id,
+            new("Tên mới", "moi@campus.test", account.DepartmentId), default);
         Assert.Equal(("Tên mới", "moi@campus.test"), (edited.FullName, edited.Email));
     }
 
@@ -113,7 +135,9 @@ public sealed class AccountServiceTests
         public Task<T> ChangeAsync<T>(Func<IAccountWorkspace, Task<T>> change, CancellationToken token) => change(this);
         public Task<ManagedAccount?> FindAsync(Guid id, Guid adminId, CancellationToken token) =>
             Task.FromResult(Accounts.GetValueOrDefault(id));
-        public Task<Department?> DepartmentAsync(string name, Guid? currentId, CancellationToken token) =>
+        public Task<Department?> DepartmentAsync(Guid id, Guid? currentId, CancellationToken token) =>
+            Task.FromResult(id == _department.Id ? _department : null);
+        public Task<Department?> DepartmentAsync(string name, CancellationToken token) =>
             Task.FromResult(name == _department.Name ? _department : null);
         public Task<bool> CodeTakenAsync(string code, CancellationToken token) =>
             Task.FromResult(Accounts.Values.Any(a => a.User.AccountName == code));

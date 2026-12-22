@@ -10,7 +10,7 @@ namespace ThesisManagement.API.Controllers;
 [Authorize(Policy = AccountRoles.AdminRole)]
 [Route("api/accounts")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // phản hồi có thể chứa mật khẩu ban đầu
-public sealed class AccountController(AccountService service) : ControllerBase
+public sealed class AccountController(AccountService service, AccountImportLimits limits) : ControllerBase
 {
     [HttpGet]
     public Task<IReadOnlyList<AccountDto>> List(CancellationToken token) => service.ListAsync(token);
@@ -23,6 +23,7 @@ public sealed class AccountController(AccountService service) : ControllerBase
     public async Task<AccountImportResult> Import([FromQuery] string academicYear, IFormFile file,
         CancellationToken token)
     {
+        limits.RequireSize(file.Length);
         using var reader = new StreamReader(file.OpenReadStream());
         return await service.ImportAsync(academicYear, reader, token);
     }

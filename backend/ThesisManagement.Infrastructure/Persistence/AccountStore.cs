@@ -92,11 +92,23 @@ public sealed class AccountStore(ThesisDbContext db, UserManager<IdentityAccount
         return user is null || identity is null ? null : new(user, identity.Email!);
     }
 
-    public Task<Department?> DepartmentAsync(string codeOrName, Guid? currentId, CancellationToken token) =>
-        db.Departments.Where(d => (d.Code == codeOrName || d.Name == codeOrName) &&
-                (!d.IsRetired || d.Id == currentId))
-            .OrderByDescending(d => d.Code == codeOrName).ThenBy(d => d.Id).FirstOrDefaultAsync(token);
-            
+    public async Task<Department?> DepartmentAsync(Guid id, Guid? currentId, CancellationToken token)
+    {
+        // Khóa dòng bộ môn: không ai ngừng sử dụng được cho đến khi gán xong.
+        await db.Database.SqlQuery<Guid>($"SELECT Id FROM Departments WHERE Id = {id} FOR UPDATE").ToListAsync(token);
+        return await db.Departments.SingleOrDefaultAsync(d => d.Id == id && (!d.IsRetired || d.Id == currentId), token);
+    }
+
+    public async Task<Department?> DepartmentAsync(string codeOrName, CancellationToken token)
+    {
+        var active = db.Departments.Where(d => !d.IsRetired);
+        var ids = await active.Where(d => d.Code == codeOrName).Select(d => d.Id).ToListAsync(token);
+        if (ids.Count == 0)
+            ids = await active.Where(d => d.Name == codeOrName).Select(d => d.Id).ToListAsync(token);
+        if (ids.Count > 1) throw new AccountException("Có nhiều bộ môn trùng tên, hãy dùng mã bộ môn.");
+        return ids.Count == 0 ? null : await DepartmentAsync(ids[0], null, token);
+    }
+
     public Task<bool> CodeTakenAsync(string code, CancellationToken token) => db.DomainUsers.AnyAsync(u =>
         u.AccountName == code || (u is Student && ((Student)u).StudentCode == code), token);
 
