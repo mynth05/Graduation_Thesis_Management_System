@@ -81,7 +81,8 @@ public sealed class Thesis : Entity
         _chats.Add(chat);
         return chat;
     }
-
+    // UC15: công bố kết quả thì lưu trạng thái Published để truy vấn theo trạng thái được.
+    internal void MarkPublished() => _status = ThesisStatus.Published;
     public void Schedule(Committee committee, DateTimeOffset now)
     {
         Round.RequireOpen(now);
