@@ -27,6 +27,8 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IProgressRepository, ProgressRepository>();
     builder.Services.AddScoped<IReviewerRooms, ReviewerRooms>();
     builder.Services.AddScoped<ProgressPublisher>();
+    builder.Services.AddScoped<IPublishedOutcomes, PublishedOutcomes>();
+    builder.Services.AddScoped<IScoreTasks, ScoreTasks>();
     builder.Services.AddScoped<ReminderPlanner>();
     builder.Services.AddScoped<IReminderJob, ReminderJob>();
     builder.Services.AddHostedService<ReminderWorker>();

@@ -18,10 +18,10 @@ public sealed class ReminderPlanner(IEnumerable<IScoreTasks> scoreTasks)
         var pending = new List<Notification>();
         if (thesis.Round.StatusAt(now) != RoundStatus.Open) return pending;
 
-        void Add(Guid recipient, Milestone milestone, string task)
+        void Add(Guid recipient, Milestone milestone, string task, string suffix = "")
         {
             if (DaysBefore(milestone.At, now) is not int days) return;
-            var key = $"{thesis.Id:N}:{recipient:N}:{milestone.Type}:{milestone.At.UtcTicks}:{days}";
+            var key = $"{thesis.Id:N}:{recipient:N}:{milestone.Type}:{milestone.At.UtcTicks}:{days}{suffix}";
             pending.Add(new Notification(recipient, NotificationType.Reminder,
                 $"Nhắc trước {days} ngày – {task}, hạn {milestone.At:O} ({thesis.Id}).", now, key));
         }
@@ -41,8 +41,13 @@ public sealed class ReminderPlanner(IEnumerable<IScoreTasks> scoreTasks)
 
         var scores = thesis.Round.GetMilestone(MilestoneType.ScoreEntry);
         if (DaysBefore(scores.At, now) is not null && scoreTasks.SingleOrDefault() is { } source)
-            foreach (var id in (await source.OutstandingAsync(thesis.Id, token)).Distinct())
-                Add(id, scores, "nhập điểm");
+            foreach (var (lecturerId, type) in await source.OutstandingAsync(thesis.Id, token))
+                Add(lecturerId, scores, type switch
+                {
+                    ScoreType.Supervisor => "nhập điểm hướng dẫn",
+                    ScoreType.Reviewer => "nhập điểm phản biện",
+                    _ => "nhập điểm bảo vệ"
+                }, $":{type}");
         return pending;
     }
 }

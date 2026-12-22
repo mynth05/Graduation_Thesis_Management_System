@@ -23,9 +23,12 @@ public interface IPublishedOutcomes
     Task<PublishedOutcome?> ReadAsync(Guid thesisId, Guid studentId, CancellationToken token);
 }
 
+// Một điểm còn thiếu: người chấm và loại điểm.
+public sealed record ScoreTask(Guid LecturerId, ScoreType Type);
+
 public interface IScoreTasks
 {
-    Task<IReadOnlyList<Guid>> OutstandingAsync(Guid thesisId, CancellationToken token);
+    Task<IReadOnlyList<ScoreTask>> OutstandingAsync(Guid thesisId, CancellationToken token);
 }
 
 public interface IReviewerRooms
