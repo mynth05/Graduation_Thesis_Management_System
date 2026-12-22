@@ -79,6 +79,8 @@ public sealed class DefenseEligibilityServiceTests
         Assert.Equal("Chưa có kết quả thực nghiệm", result.Reason);
         var studentAlert = _journal.Alerts.Single(a => a.RecipientId == _thesis.Student.Id);
         Assert.Contains("Chưa có kết quả thực nghiệm", studentAlert.Body);
+        var adminAlert = _journal.Alerts.Single(a => a.RecipientId == _admin.I        d);
+        Assert.DoesNotContain("Chưa có kết quả thực nghiệm", adminAlert.Body);
     }
 
     [Fact]

@@ -39,12 +39,13 @@ public sealed class DefenseAlerts(IDefenseJournal journal) : IDefenseObserver
     {
         var body = change.Status switch
         {
-            ThesisStatus.Eligible => "Đồ án đủ điều kiện bảo vệ.",
+            TThesisStatus.NotEligible => "Đồ án không được bảo vệ.",
             ThesisStatus.NotEligible => $"Đồ án không được bảo vệ. Lý do: {change.Reason}",
             _ => throw new ArgumentOutOfRangeException(nameof(change))
         };
+        var reason = change.Status == ThesisStatus.NotEligible ? $" Lý do: {change.Reason}" : "";
         foreach (var recipient in change.AdminIds.Prepend(change.StudentId).Distinct())
             journal.AddNotification(new Notification(recipient, NotificationType.Defense,
-                $"{body} ({change.ThesisId})", change.At));
+                $"{body}{(recipient == change.StudentId ? reason : "")} ({change.ThesisId})", change.At));
     }
 }
