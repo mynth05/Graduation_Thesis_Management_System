@@ -1,3 +1,4 @@
+using ThesisManagement.Application.Accounts;
 using ThesisManagement.Application.Results;
 using ThesisManagement.Application.Grading;
 using ThesisManagement.Application.Committees;
@@ -78,6 +79,9 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IResultRepository>(sp => sp.GetRequiredService<ResultRepository>());
     builder.Services.AddScoped<IResultJournal>(sp => sp.GetRequiredService<ResultRepository>());
     builder.Services.AddScoped<ResultService>();
+    builder.Services.AddScoped<IAccountStore, AccountStore>();
+    builder.Services.AddScoped<AccountService>();
+    
     var options = builder.Configuration.GetSection("Rounds").Get<RoundOptions>()
         ?? throw new InvalidOperationException("Cần cấu hình hạn mức hướng dẫn mặc định.");
     builder.Services.AddSingleton(options);
