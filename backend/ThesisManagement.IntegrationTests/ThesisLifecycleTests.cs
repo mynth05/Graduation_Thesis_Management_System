@@ -38,19 +38,19 @@ public sealed class ThesisLifecycleTests
     }
 
     // Mốc thứ i của đợt rơi vào ngày i; đồ án mới được duyệt, chưa nộp báo cáo cuối.
-    private Thesis Begin(string code)
+    private Thesis Begin(string code, ThesisRound? shared = null)
     {
-        var round = new ThesisRound("Đợt " + code, "2026", Enum.GetValues<MilestoneType>()
+        var round = shared ?? new ThesisRound("Đợt " + code, "2026", Enum.GetValues<MilestoneType>()
             .Select((type, i) => new Milestone(type, Day(i))));
-        var quota = round.SetQuota(_supervisor, 5, Start);
+        var quota = round.Quotas.SingleOrDefault() ?? round.SetQuota(_supervisor, 5, Start);
         var entry = round.Enroll(_admin.CreateStudent("s" + code, "Student " + code, code), 8, Start);
-        round.Open(Start);
+        if (round.OpenedAt is null) round.Open(Start);
         return entry.Register(quota, Start).Approve(Start);
     }
 
-    private Thesis Reviewed(string code)
+    private Thesis Reviewed(string code, ThesisRound? shared = null)
     {
-        var thesis = Begin(code);
+        var thesis = Begin(code, shared);
         foreach (var stage in thesis.Progress)
         {
             stage.CommentOnProgress("Đạt", stage.SubmissionDeadline.At);
@@ -68,24 +68,24 @@ public sealed class ThesisLifecycleTests
     {
         await using var db = database.CreateContext();
         db.AddRange(_admin, _supervisor, _reviewer, _chair, _secretary);
-        db.AddRange(theses.Select(t => t.Round));
+        db.AddRange(theses.Select(t => t.Round).Distinct());
         foreach (var id in theses.Select(t => t.Student.Id).Concat([_reviewer.Id, _chair.Id, _secretary.Id]))
             db.Roster.Add(new RosterEntry(_admin.Id, "2026", id));
         await db.SaveChangesAsync();
     }
 
     // Phản biện đồng thời là ủy viên hội đồng.
-    private async Task ScheduleAsync(MySqlDatabase database, Thesis thesis)
+    private async Task ScheduleAsync(MySqlDatabase database, params Thesis[] theses)
     {
         await using var db = database.CreateContext();
         var repository = new CommitteeRepository(db);
         var service = new CommitteeService(repository, new Actor(_admin), _clock,
             new CommitteePublisher([new CommitteeAudit(repository), new CommitteeAlerts(repository)]));
-        await service.CreateAsync(thesis.Round.Id, new CommitteeInput(Day(7.5), Day(7.6),
+        await service.CreateAsync(theses[0].Round.Id, new CommitteeInput(Day(7.5), Day(7.6),
         [
             new(_chair.Id, CommitteeRole.Chair), new(_secretary.Id, CommitteeRole.Secretary),
             new(_reviewer.Id, CommitteeRole.Member)
-        ], [thesis.Id]), default);
+        ], theses.Select(t => t.Id).ToArray()), default);
     }
 
     private static async Task RecordAsync(MySqlDatabase database, Guid thesisId, params Score[] scores)
@@ -260,6 +260,49 @@ public sealed class ThesisLifecycleTests
         Assert.Equal(thesis.Id, (await Read(spare, s => s.DossierAsync(thesis.Id, default))).ThesisId);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => Read(_chair, s => s.DossierAsync(thesis.Id, default)));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => Read(_chair, s => s.DownloadFinalAsync(thesis.Id, default)));
+    }
+
+    // UC13: người lập hoặc quản trị quản lý toàn bộ sinh viên được sửa; quản lý một phần thì không.
+    [MySqlFact]
+    public async Task OnlyCreatorOrFullManagerChangesCommittee()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var first = Reviewed("01");
+        var second = Reviewed("02", first.Round);
+        await SaveAsync(database, first, second);
+        var (full, partial) = (new Admin("full", "Full"), new Admin("partial", "Partial"));
+        await using (var db = database.CreateContext())
+        {
+            db.AddRange(full, partial);
+            Guid[] shared = [first.Student.Id, _reviewer.Id, _chair.Id, _secretary.Id];
+            db.Roster.AddRange(shared.Append(second.Student.Id).Select(id => new RosterEntry(full.Id, "2026", id)));
+            db.Roster.AddRange(shared.Select(id => new RosterEntry(partial.Id, "2026", id)));
+            await db.SaveChangesAsync();
+        }
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, first, second);
+
+        // Đổi chỗ chủ tịch và thư ký.
+        async Task Change(Admin admin)
+        {
+            await using var db = database.CreateContext();
+            var repository = new CommitteeRepository(db);
+            var id = await db.Set<Committee>().Select(c => c.Id).SingleAsync();
+            await new CommitteeService(repository, new Actor(admin), _clock,
+                new CommitteePublisher([new CommitteeAudit(repository)])).ChangeMembersAsync(first.Round.Id, id,
+                new MembersInput(
+                [
+                    new(_secretary.Id, CommitteeRole.Chair), new(_chair.Id, CommitteeRole.Secretary),
+                    new(_reviewer.Id, CommitteeRole.Member)
+                ]), default);
+        }
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => Change(partial));
+        await Change(full);
+        // Sửa không làm quản trị khác thành người lập; người lập vẫn sửa được khi không còn quản lý hết sinh viên.
+        await using (var db = database.CreateContext())
+            await db.Roster.Where(r => r.AdminId == _admin.Id && r.UserId == second.Student.Id).ExecuteDeleteAsync();
+        await Change(_admin);
     }
 
     // UC20: sinh viên không nộp báo cáo cuối không làm kẹt đợt.
