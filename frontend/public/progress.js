@@ -13,8 +13,8 @@ export async function progress(){
   const data=await api(base+'/published');
   const scores=data.outcome?.scores;
   html=`<div class="grid">${box('Tiến độ lần 1',show(data.first))}${box('Tiến độ lần 2',show(data.second))}</div>`+
-   box('Đánh giá phản biện',esc(data.outcome?.review)||empty('Chưa có đánh giá công bố.'))+
-   box('Kết quả',scores?['Hướng dẫn','Phản biện','Hội đồng','Tổng hợp'].map((name,i)=>line(name,`<b>${[scores.supervisor,scores.reviewer,scores.defense,scores.total][i].toFixed(1)}</b>`)).join(''):empty('Chưa có điểm được công bố.'));
+   box('Đánh giá phản biện',data.outcome?.review?`<div class="text-break" style="white-space:pre-wrap">${esc(data.outcome.review)}</div>`:empty('Chưa có đánh giá công bố.'))+
+   box('Kết quả',scores?['Hướng dẫn','Phản biện','Hội đồng','Tổng hợp'].map((name,i)=>line(name,`<b>${[scores.supervisor,scores.reviewer,scores.defense,scores.total][i].toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})}</b>`)).join(''):empty('Chưa có điểm được công bố.'));
  }else{
   const data=await api(base);
   limit=data.maxPdfBytes;

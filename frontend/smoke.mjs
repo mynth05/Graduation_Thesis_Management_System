@@ -21,6 +21,15 @@ try{
  const student=await login('student');
  const lecturer=await login('lecturer');
  const admin=await login('admin',390);
+ const states=await admin.evaluate(async()=>{
+  const {roundStatus,scoreWindow}=await import('/ui.js');
+  const future=new Date(Date.now()+86400000).toISOString();
+  const ended={status:2,scoreEntryReopenedUntil:future};
+  const archived={...ended,archivedAt:new Date().toISOString()};
+  return [roundStatus(ended),scoreWindow(ended).includes('Đã mở lại hạn nhập điểm'),
+          roundStatus(archived),scoreWindow(archived),scoreWindow({scoreEntryReopenedUntil:'2000-01-01T00:00:00Z'})];
+ });
+ assert.deepEqual(states,['Đã kết thúc',true,'Đã lưu trữ','','']);
  const go=async(page,name)=>{
   if(await page.locator('#menu').isVisible())await page.click('#menu');
   await page.click('nav [href="#'+name+'"]');

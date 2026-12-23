@@ -2,7 +2,7 @@ import {progress} from './progress.js';
 import {chat,connect} from './chat.js';
 import {rounds,credits} from './rounds.js';
 import {register,review} from './registration.js';
-import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,notify,pill,select,state as s} from './ui.js';
+import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,roundStatus,scoreWindow,notify,pill,select,state as s} from './ui.js';
 const roles={Admin:'Quản trị viên',Student:'Sinh viên',Lecturer:'Giảng viên'};
 const routes={
  home:['Tổng quan','grid-1x2',dashboard],
@@ -97,12 +97,12 @@ async function notices(){
 async function dashboard(){
  const r=s.round;
  const alerts=(await api('notifications')).filter(n=>!n.readAt);
- const upcoming=(r?.milestones||[]).filter(m=>Date.parse(m.at)>Date.now());
+ const upcoming=(r?.archivedAt?[]:r?.milestones||[]).filter(m=>Date.parse(m.at)>Date.now());
  const metric=(path,i,label,value,tone='')=>`<a class="box metric" href="#${path}"><span class="tile ${tone}">${icon(i)}</span><div><small>${label}</small><b>${esc(value)}</b></div></a>`;
  let cards='',action='';
  if(s.role==='Admin'){
   const list=r?await api(s.base+'/eligibility'):[];
-  cards=metric('rounds','calendar3','Trạng thái đợt',r?['Bản nháp','Đang mở','Đã kết thúc'][r.status]:'Chưa tạo')+
+  cards=metric('rounds','calendar3','Trạng thái đợt',r?roundStatus(r):'Chưa tạo')+
    metric('credits','people','Sinh viên',list.length,'good')+metric('credits','exclamation-circle','Thiếu dữ liệu tín chỉ',list.filter(x=>x.needsCreditData).length,'warn');
   action=link('rounds','Quản lý đợt');
  }else if(s.role==='Student'){
@@ -123,7 +123,7 @@ async function dashboard(){
  const timeline=upcoming.slice(0,5).map(m=>{const d=new Date(m.at);return line(`<div class="d-flex align-items-center gap-3"><div class="datebox"><b>${d.getDate()}</b><small>Tháng ${d.getMonth()+1}</small></div><div><b>${milestones[m.type]}</b><br><small>${date(m.at)}</small></div></div>`)}).join('');
  return {html:`<div class="hero"><div><p class="eyebrow">TỔNG QUAN · ${roles[s.role].toUpperCase()}</p><h1>Xin chào, ${esc(s.user.fullName)}!</h1>
  <p class="mb-3">${esc(r?.name||'Chưa có đợt đồ án.')}</p>${action}</div><img src="/campus.svg" alt=""></div>
- <div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
+ ${s.role==='Student'?'':scoreWindow(r)}<div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
  ${box('Thông báo chưa đọc',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
 }
 window.addEventListener('hashchange',render);
