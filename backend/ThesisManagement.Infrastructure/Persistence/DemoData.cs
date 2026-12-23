@@ -36,7 +36,8 @@ public static class DemoData
         var defended = admin.CreateStudent("student2", "Vũ Đức Nam", "20260002");
         var graded = admin.CreateStudent("student3", "Hoàng Thu Trang", "20260003");
         var pending = admin.CreateStudent("student4", "Bùi Gia Huy", "20260004");
-        var users = new User[] { admin, lecturer, reviewer, chair, secretary, mentor, student, defended, graded, pending };
+        var unfinished = admin.CreateStudent("student5", "Ngô Hải Đăng", "20260005");
+        var users = new User[] { admin, lecturer, reviewer, chair, secretary, mentor, student, defended, graded, pending, unfinished };
         db.AddRange(users);
         foreach (var user in users.Skip(1)) db.Roster.Add(new RosterEntry(admin.Id, "2026-2027", user.Id));
         await db.SaveChangesAsync();
@@ -61,7 +62,16 @@ public static class DemoData
         Grade(db, await AddDefendedAsync(db, files, graded, mentor, reviewer, chair, secretary,
             "Đợt chờ công bố", now.AddDays(-8)), secretary);
         Grade(db, await AddDefendedAsync(db, files, pending, mentor, reviewer, chair, secretary,
-            "Đợt thiếu điểm", now.AddDays(-9)), null);            
+            "Đợt thiếu điểm", now.AddDays(-9)), null);      
+        // Đợt đã qua mốc công bố nhưng sinh viên dừng giữa chừng: thử kết thúc đồ án rồi lưu trữ.
+        var stopped = new ThesisRound("Đợt có đồ án dở dang", "2026-2027", Enum.GetValues<MilestoneType>()
+            .Select(type => new Milestone(type, now.AddDays(((int)type - (int)MilestoneType.RoundEnd) * 7 + 3))));
+        var began = stopped.Date(MilestoneType.RegistrationStart);
+        var entry = stopped.Enroll(unfinished, 6, began);
+        var quota = stopped.SetQuota(mentor, 5, began);
+        stopped.Open(began);
+        entry.Register(quota, began).Approve(began);
+        db.Add(stopped);      
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
