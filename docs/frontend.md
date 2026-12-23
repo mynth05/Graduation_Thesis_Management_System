@@ -17,7 +17,7 @@ Chạy npm ci --prefix frontend --ignore-scripts và node frontend/assets.mjs tr
 | UC03 | chat.js dùng WebSocket với SignalR, xác thực JWT và Join theo mã phòng, truyền tệp theo khối 16 KiB. Đọc lại tin sau sự kiện ChatChanged. Nếu không mở được WebSocket, giao diện báo chế độ HTTP và cần tải lại để xem tin mới |
 | UC04, UC05 | progress.js hiển thị hai lần đánh giá, phiên bản, tóm tắt, tải tệp, nháp và công bố. Khi không nộp vẫn có thể công bố nhận xét |
 | UC06 | Dashboard hiển thị mốc sắp tới và thông báo chưa đọc, menu thông báo có PUT /api/notifications/{id}/read. ReminderWorker xử lý lịch. API kiểm tra hạn ngay lúc lưu |
-| UC07 | Trang nhận xét và kết quả chỉ hiển thị dữ liệu công bố được trả về. IPublishedOutcomes chờ Thuý |
+| UC07 | Trang nhận xét và kết quả chỉ hiển thị dữ liệu công bố được trả về. PublishedOutcomes cung cấp đánh giá phản biện và điểm qua IPublishedOutcomes |
 | UC08 | Tên đề tài và PDF cuối khi đã có hai nhận xét công bố. Bản mới nhất là chính thức |
 | UC16 | Đăng nhập, kiểm tra /auth/me, đăng xuất, dashboard và điều hướng theo vai trò |
 | UC19, UC21 | rounds.js tạo đợt, đổi mốc, mở đợt, hạn mức, nhập CSV StudentCode,RemainingCredits và sửa từng hồ sơ. Sinh viên xem điều kiện trong trang đăng ký |
