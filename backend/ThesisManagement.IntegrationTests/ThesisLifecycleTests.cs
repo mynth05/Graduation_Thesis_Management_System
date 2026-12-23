@@ -302,8 +302,22 @@ public sealed partial class ThesisLifecycleTests
                 ]), default);
         }
 
+        // Danh sách chỉ gồm hội đồng mà quản trị được sửa.
+        async Task<ScheduledCommitteeDto[]> List(Admin admin)
+        {
+            await using var db = database.CreateContext();
+            var repository = new CommitteeRepository(db);
+            return await new CommitteeService(repository, new Actor(admin), _clock,
+                new CommitteePublisher([new CommitteeAudit(repository)])).ListAsync(first.Round.Id, default);
+        }
+
+        Assert.Empty(await List(partial));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => Change(partial));
         await Change(full);
+        var listed = Assert.Single(await List(full));
+        Assert.Equal(2, listed.Students.Count);
+        Assert.Equal(_secretary.Id, listed.Members[0].LecturerId);
+        
         // Sửa không làm quản trị khác thành người lập; người lập vẫn sửa được khi không còn quản lý hết sinh viên.
         await using (var db = database.CreateContext())
             await db.Roster.Where(r => r.AdminId == _admin.Id && r.UserId == second.Student.Id).ExecuteDeleteAsync();

@@ -12,6 +12,9 @@ public sealed record MembersInput(IReadOnlyList<CommitteeMemberInput> Members);
 public sealed record CommitteeMemberDto(Guid LecturerId, string Name, CommitteeRole Role);
 public sealed record CommitteeDto(Guid Id, Guid RoundId, DateTimeOffset Start, DateTimeOffset End,
     IReadOnlyList<CommitteeMemberDto> Members, IReadOnlyList<Guid> ThesisIds);
+// Hội đồng đã lập trong đợt mà quản trị được sửa (N5).
+public sealed record ScheduledCommitteeDto(Guid Id, DateTimeOffset Start, DateTimeOffset End,
+    IReadOnlyList<CommitteeMemberDto> Members, IReadOnlyList<string> Students);
 public sealed record ReadyThesisDto(Guid ThesisId, string StudentCode, string StudentName,
     string SupervisorName, string ReviewerName, DateTimeOffset ReviewPublishedAt);
 
@@ -35,6 +38,9 @@ public interface ICommitteeRepository
     // Đồ án UnderReview trong đợt, thuộc phạm vi quản trị, kèm phản biện và đánh giá.
     Task<IReadOnlyList<Thesis>> UnderReviewAsync(Guid roundId, Guid adminId, CancellationToken token);
 
+    // Đồ án đã xếp vào các hội đồng của đợt mà quản trị được sửa, kèm hội đồng và thành viên.
+    Task<IReadOnlyList<Thesis>> ScheduledAsync(Guid roundId, Guid adminId, CancellationToken token);
+
     // Khóa đợt, chạy thay đổi rồi lưu hội đồng, quyền, thông báo và nhật ký trong một giao dịch.
     Task<T> ChangeAsync<T>(Guid roundId, Guid adminId, Func<ICommitteeWorkspace, Task<T>> change,
         CancellationToken token);
@@ -55,6 +61,19 @@ public sealed class CommitteeService(ICommitteeRepository repository, ICurrentUs
             .Select(t => new ReadyThesisDto(t.Id, t.Student.StudentCode, t.Student.FullName,
                 t.Supervisor.FullName, t.Review!.Reviewer.FullName, t.Review.Evaluation!.PublishedAt!.Value))
             .ToArray();
+    }
+
+    // N5: các hội đồng đã lập để quản trị xem và chọn sửa thành viên.
+    public async Task<ScheduledCommitteeDto[]> ListAsync(Guid roundId, CancellationToken token)
+    {
+        var theses = await repository.ScheduledAsync(roundId, Admin().Id, token);
+        return theses.GroupBy(t => t.Committee!.Id).Select(group =>
+        {
+            var committee = group.First().Committee!;
+            return new ScheduledCommitteeDto(committee.Id, committee.Start, committee.End, Members(committee),
+                group.OrderBy(t => t.Student.StudentCode)
+                    .Select(t => $"{t.Student.FullName} · {t.Student.StudentCode}").ToArray());
+        }).OrderBy(c => c.Start).ToArray();
     }
 
     public Task<CommitteeDto> CreateAsync(Guid roundId, CommitteeInput input, CancellationToken token)
@@ -140,8 +159,8 @@ public sealed class CommitteeService(ICommitteeRepository repository, ICurrentUs
     private static Guid[] MemberIds(Committee committee) => committee.Members.Select(m => m.Lecturer.Id).ToArray();
 
     private static CommitteeDto Describe(Committee committee, IEnumerable<Thesis> theses) =>
-        new(committee.Id, committee.Round.Id, committee.Start, committee.End,
-            committee.Members.OrderBy(m => m.Role)
-                .Select(m => new CommitteeMemberDto(m.Lecturer.Id, m.Lecturer.FullName, m.Role)).ToArray(),
+        new(committee.Id, committee.Round.Id, committee.Start, committee.End, Members(committee),
             theses.Select(t => t.Id).ToArray());
+    private static CommitteeMemberDto[] Members(Committee committee) => committee.Members.OrderBy(m => m.Role)
+        .Select(m => new CommitteeMemberDto(m.Lecturer.Id, m.Lecturer.FullName, m.Role)).ToArray();
 }
