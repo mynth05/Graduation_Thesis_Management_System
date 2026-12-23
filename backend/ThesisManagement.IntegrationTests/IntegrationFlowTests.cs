@@ -12,6 +12,7 @@ using ThesisManagement.Application.Accounts;
 using ThesisManagement.Application.Authentication;
 using ThesisManagement.Application.Progress;
 using ThesisManagement.Application.Results;
+using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
 using ThesisManagement.Domain.ValueObjects;
@@ -108,6 +109,9 @@ public sealed partial class ThesisLifecycleTests
         await Authenticate(_admin);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync(archive, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(archive, null)).StatusCode);
+        var archived = await client.GetFromJsonAsync<RoundDto>($"/api/rounds/{thesis.Round.Id}");
+        Assert.NotNull(archived?.ArchivedAt);
+        Assert.Equal(RoundStatus.Ended, archived.Status);
     }
 
     [MySqlFact]
@@ -196,5 +200,49 @@ public sealed partial class ThesisLifecycleTests
         Assert.Equal(ThesisStatus.Eligible, (await check.Set<Thesis>().SingleAsync()).Status);
         Assert.Equal(2, await check.Set<Notification>().CountAsync());
         Assert.Single(await check.Database.SqlQueryRaw<Guid>("SELECT Id FROM DefenseJournal").ToListAsync());
+    }
+
+    [MySqlFact]
+    public async Task ReopenedDeadlineAfterRoundEndRemindsOnlyMissingExaminer()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var thesis = Reviewed("01");
+        await SaveAsync(database, thesis);
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, thesis);
+        await RecordAsync(database, thesis.Id, new SupervisorScore(_supervisor, 8), new ReviewerScore(_reviewer, 8),
+            new DefenseScoreSheet(_chair, 8), new DefenseScoreSheet(_reviewer, 8));
+
+        async Task<int> Run(double day)
+        {
+            _clock.Now = Day(day);
+            await using var db = database.CreateContext();
+            return await new ReminderJob(db, _clock, new ReminderPlanner([new ScoreTasks(db)]),
+                new ProgressPublisher([])).RunAsync(default);
+        }
+
+        Assert.Equal(0, await Run(12));
+        await using (var db = database.CreateContext())
+        {
+            var results = new ResultRepository(db);
+            await new ResultService(results, new Actor(_admin), _clock, new ScoreWeights(0.2m, 0.3m, 0.5m),
+                new AverageOfThreeSheets(), results).ReopenAsync(thesis.Round.Id,
+                    new ReopenInput(Day(16), "Thiếu phiếu thư ký"), default);
+        }
+        Assert.Equal(0, await Run(12));
+        Assert.Equal(1, await Run(13));
+        Assert.Equal(0, await Run(13));
+        Assert.Equal(0, await Run(14));
+        Assert.Equal(1, await Run(15));
+        Assert.Equal(0, await Run(16));
+        await using var check = database.CreateContext();
+        var notices = await check.Set<Notification>().Where(n => n.ReminderKey != null).ToListAsync();
+        Assert.Equal(2, notices.Count);
+        Assert.All(notices, n =>
+        {
+            Assert.Equal(_secretary.Id, n.RecipientId);
+            Assert.Contains($":ScoreEntry:{Day(16).UtcTicks}:", n.ReminderKey);
+            Assert.EndsWith(":Defense", n.ReminderKey);
+        });
     }
 }

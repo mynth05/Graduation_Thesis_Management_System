@@ -45,7 +45,9 @@ ReminderWorker quét khi khởi động và mỗi 15 phút. ReminderPlanner xét
 
 - IReviewerRooms.Open nhận Thesis đã tải các phòng và vừa được gán phản biện hợp lệ. Bên phân công gọi trong cùng giao dịch rồi lưu. Chưa có ánh xạ ReviewAssignment của phân hệ phản biện. Mỗi phòng chỉ có sinh viên và một giảng viên.
 - IPublishedOutcomes.ReadAsync nhận mã đồ án và sinh viên đã kiểm tra quyền. Thuý cung cấp đánh giá đã công bố và chỉ trả PublishedScores khi quản trị đã công bố. Khi chưa đăng ký dịch vụ, Outcome là null.
-- IScoreTasks.OutstandingAsync trả mã người còn phải nhập điểm của từng đồ án. Khi chưa tích hợp, không tự suy ra người chấm từ tài khoản giảng viên.
+- IScoreTasks.OutstandingAsync trả các cặp giảng viên và loại điểm còn thiếu. Khóa chống trùng có mã đồ án, người nhận, loại mốc, thời hạn UTC, số ngày và loại điểm.
+- Khi mở lại, ReminderJob tìm cả ScoreEntryReopenedUntil ngoài danh sách mốc gốc. ReminderPlanner dùng ScoreDeadline. Sau RoundEnd chỉ xét điểm, bỏ qua đợt đã lưu trữ. Cấu hình ReminderDays mặc định [3, 1]. Đây là khoảng thời gian tính theo 24 giờ, không theo ngày trên lịch.
+- API đợt trả thêm scoreEntryReopenedUntil và archivedAt. Dashboard của giảng viên và quản trị hiển thị thời hạn mới. Lịch gốc giữ nguyên.
 
 ## Kiểm thử
 

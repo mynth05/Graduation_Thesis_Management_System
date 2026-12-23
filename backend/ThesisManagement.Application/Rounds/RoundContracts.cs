@@ -11,7 +11,11 @@ public sealed record QuotaDto(Guid LecturerId, int Capacity, int Accepted)
     public string? LecturerName { get; init; }
 }
 public sealed record RoundDto(Guid Id, string Name, string AcademicYear, RoundStatus Status, int CreditLimit,
-    IReadOnlyList<MilestoneDto> Milestones, IReadOnlyList<QuotaDto> Quotas);
+    IReadOnlyList<MilestoneDto> Milestones, IReadOnlyList<QuotaDto> Quotas)
+{
+    public DateTimeOffset? ScoreEntryReopenedUntil { get; init; }
+    public DateTimeOffset? ArchivedAt { get; init; }
+}
 public sealed record EligibilityDto(Guid RoundId, Guid StudentId, string StudentCode, int? RemainingCredits,
     int CreditLimit, EligibilityStatus Status)
 {
