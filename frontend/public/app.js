@@ -10,6 +10,7 @@ import {dossiers} from './dossiers.js';
 import {grading} from './grading.js';
 import {publish} from './publish.js';
 import {statistics} from './statistics.js';
+import {catalog} from './catalog.js';
 import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,roundStatus,scoreWindow,notify,pill,select,state as s} from './ui.js';
 const roles={Admin:'Quản trị viên',Student:'Sinh viên',Lecturer:'Giảng viên'};
 const routes={
@@ -22,6 +23,7 @@ const routes={
  committees:['Hội đồng bảo vệ','people',committees,['Admin']],
  publish:['Công bố kết quả','megaphone',publish,['Admin']],
  statistics:['Thống kê & lưu trữ','bar-chart',statistics,['Admin']],
+ catalog:['Danh mục','building',catalog,['Admin']],
  progress:['Tiến độ','clipboard-data',progress,['Student','Lecturer']],
  final:['Báo cáo cuối','file-pdf',progress,['Student','Lecturer']],
  defense:['Xác nhận bảo vệ','shield-check',defense,['Lecturer']],
