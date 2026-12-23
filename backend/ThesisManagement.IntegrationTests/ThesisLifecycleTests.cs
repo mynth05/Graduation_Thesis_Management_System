@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ThesisManagement.Application.Committees;
+using ThesisManagement.Application.Grading;
 using ThesisManagement.Application.Progress;
 using ThesisManagement.Application.Results;
 using ThesisManagement.Application.Rounds;
@@ -380,7 +381,33 @@ public sealed partial class ThesisLifecycleTests
         await using var check = database.CreateContext();
         Assert.Equal(Day(13), (await check.Rounds.SingleAsync()).ScoreEntryReopenedUntil);
     }
-    
+
+    // UC14: người đăng nhập là đối tượng khác với giảng viên EF nạp cùng đồ án, vẫn nhập và sửa được điểm.
+    [MySqlFact]
+    public async Task SignedInExaminerRecordsAndRevisesScore()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var thesis = Reviewed("01");
+        await SaveAsync(database, thesis);
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, thesis);
+        _clock.Now = Day(8);
+
+        async Task<ScoreDto> Save(Lecturer lecturer, ScoreType type, decimal value)
+        {
+            await using var db = database.CreateContext();
+            var repository = new GradingRepository(db);
+            return await new GradingService(repository, new Actor(lecturer), _clock, new AverageOfThreeSheets(),
+                repository).SaveAsync(thesis.Id, type, new ScoreInput(value, "Tốt"), default);
+        }
+
+        await Save(_supervisor, ScoreType.Supervisor, 8);
+        await Save(_reviewer, ScoreType.Reviewer, 7);
+        await Save(_chair, ScoreType.Defense, 8.5m);
+        Assert.Equal(9m, (await Save(_chair, ScoreType.Defense, 9)).Value);
+        await using var check = database.CreateContext();
+        Assert.Equal(3, await check.Set<Score>().CountAsync());
+    }
     // UC20: sinh viên không nộp báo cáo cuối không làm kẹt đợt.
     [MySqlFact]
     public async Task UnfinishedThesisIsClosedThenRoundIsArchived()

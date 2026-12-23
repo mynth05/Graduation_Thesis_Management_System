@@ -7,7 +7,10 @@ public abstract class GradingRole
     public abstract ScoreType Type { get; }
 
     // Giảng viên có giữ vai trò này trên đồ án không (thời điểm được Result.Record kiểm tra).
-    public abstract bool Holds(Thesis thesis, Lecturer lecturer);
+    public bool Holds(Thesis thesis, Lecturer lecturer) => FindExaminer(thesis, lecturer.Id) is not null;
+
+    // Giảng viên giữ vai trò này, lấy từ chính đồ án; null nếu không phải người chấm.
+    protected abstract Lecturer? FindExaminer(Thesis thesis, Guid lecturerId);
 
     // Factory method: lớp con quyết định tạo loại Score nào.
     protected abstract Score CreateScore(Lecturer examiner, decimal value, string? comment);
@@ -16,8 +19,8 @@ public abstract class GradingRole
     {
         ArgumentNullException.ThrowIfNull(thesis);
         ArgumentNullException.ThrowIfNull(examiner);
-        if (!Holds(thesis, examiner)) throw new InvalidOperationException("Not a grader.");
-        return CreateScore(examiner, value, comment);
+        var holder = FindExaminer(thesis, examiner.Id) ?? throw new InvalidOperationException("Not a grader.");    
+        return CreateScore(holder, value, comment);
     }
 
     public static IReadOnlyList<GradingRole> All { get; } =
@@ -33,7 +36,8 @@ public abstract class GradingRole
 public sealed class SupervisorGrading : GradingRole
 {
     public override ScoreType Type => ScoreType.Supervisor;
-    public override bool Holds(Thesis thesis, Lecturer lecturer) => thesis.Supervisor.Id == lecturer.Id;
+    protected override Lecturer? FindExaminer(Thesis thesis, Guid lecturerId) =>
+        thesis.Supervisor.Id == lecturerId ? thesis.Supervisor : null;
     protected override Score CreateScore(Lecturer examiner, decimal value, string? comment) =>
         new SupervisorScore(examiner, value);
 }
@@ -41,7 +45,8 @@ public sealed class SupervisorGrading : GradingRole
 public sealed class ReviewerGrading : GradingRole
 {
     public override ScoreType Type => ScoreType.Reviewer;
-    public override bool Holds(Thesis thesis, Lecturer lecturer) => thesis.Review?.Reviewer.Id == lecturer.Id;
+    protected override Lecturer? FindExaminer(Thesis thesis, Guid lecturerId) =>
+        thesis.Review?.Reviewer is { } reviewer && reviewer.Id == lecturerId ? reviewer : null;
     protected override Score CreateScore(Lecturer examiner, decimal value, string? comment) =>
         new ReviewerScore(examiner, value);
 }
@@ -49,7 +54,8 @@ public sealed class ReviewerGrading : GradingRole
 public sealed class DefenseGrading : GradingRole
 {
     public override ScoreType Type => ScoreType.Defense;
-    public override bool Holds(Thesis thesis, Lecturer lecturer) => thesis.Committee?.Contains(lecturer) == true;
+    protected override Lecturer? FindExaminer(Thesis thesis, Guid lecturerId) =>
+        thesis.Committee?.Members.SingleOrDefault(m => m.Lecturer.Id == lecturerId)?.Lecturer;
     protected override Score CreateScore(Lecturer examiner, decimal value, string? comment) =>
         new DefenseScoreSheet(examiner, value, comment ?? "");
 }
