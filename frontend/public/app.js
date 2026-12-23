@@ -4,6 +4,7 @@ import {rounds,credits} from './rounds.js';
 import {register,review} from './registration.js';
 import {defense} from './defense.js';
 import {reviewers} from './reviewers.js';
+import {evaluate} from './evaluate.js';
 import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,roundStatus,scoreWindow,notify,pill,select,state as s} from './ui.js';
 const roles={Admin:'Quản trị viên',Student:'Sinh viên',Lecturer:'Giảng viên'};
 const routes={
@@ -16,6 +17,7 @@ const routes={
  progress:['Tiến độ','clipboard-data',progress,['Student','Lecturer']],
  final:['Báo cáo cuối','file-pdf',progress,['Student','Lecturer']],
  defense:['Xác nhận bảo vệ','shield-check',defense,['Lecturer']],
+ evaluate:['Phản biện','pencil-square',evaluate,['Lecturer']],
  results:['Nhận xét & kết quả','award',progress,['Student']],
  chat:['Trao đổi','chat-dots',chat,['Student','Lecturer']],
  notices:['Thông báo','bell',notices]
