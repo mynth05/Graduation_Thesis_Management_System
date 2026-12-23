@@ -1,5 +1,6 @@
 namespace ThesisManagement.Domain.Enums;
 
+public enum AccountRole { Student, Lecturer, Admin }
 public enum AccountStatus { Active, Disabled }
 public enum RoundStatus { Draft, Open, Ended }
 public enum EligibilityStatus { MissingCredits, Eligible, ExcessCredits }

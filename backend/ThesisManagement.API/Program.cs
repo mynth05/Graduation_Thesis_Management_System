@@ -5,7 +5,11 @@ using ThesisManagement.API.Authentication;
 using ThesisManagement.Application.Rounds;
 using ThesisManagement.Infrastructure.Persistence;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot")
+});
 
 if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
 {
@@ -19,6 +23,8 @@ if (builder.Configuration.GetConnectionString("Thesis") is { } connection)
     builder.Services.AddScoped<IProgressRepository, ProgressRepository>();
     builder.Services.AddScoped<IReviewerRooms, ReviewerRooms>();
     builder.Services.AddScoped<ProgressPublisher>();
+    var days = builder.Configuration.GetSection("ReminderDays").Get<int[]>();
+    builder.Services.AddSingleton(days is null ? ReminderSchedule.Default : new ReminderSchedule(days));
     builder.Services.AddScoped<ReminderPlanner>();
     builder.Services.AddScoped<IReminderJob, ReminderJob>();
     builder.Services.AddHostedService<ReminderWorker>();
@@ -54,7 +60,12 @@ builder.Services.AddSingleton<IProgressObserver, LiveNotices>();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment() && args.Contains("--demo-local"))
+    await DemoData.InitializeAsync(app.Services, Environment.GetEnvironmentVariable("GTMS_DEMO_PASSWORD") ?? "");
+
 app.UseHttpsRedirection();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
@@ -62,6 +73,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Quản lý đồ án v1"));
 }
 
+app.UseWebSockets();
 app.UseAuthentication();
 app.UseAuthorization();
 

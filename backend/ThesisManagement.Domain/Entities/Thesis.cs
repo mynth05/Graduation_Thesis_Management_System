@@ -40,14 +40,19 @@ public sealed class Thesis : Entity
     public ThesisStatus Status => Result.IsPublished ? ThesisStatus.Published : _status;
     private ThesisStatus _status;
 
+    public bool CanSubmitFinal(DateTimeOffset now) =>
+        Student.Status == AccountStatus.Active && Round.StatusAt(now) == RoundStatus.Open &&
+        now >= Round.Date(MilestoneType.RegistrationStart) &&
+        Status is ThesisStatus.InProgress or ThesisStatus.FinalSubmitted &&
+            _progress.Count == 2 && _progress.All(p => p.IsPublished && now >= p.PublishedAt) &&
+            !Round.GetMilestone(MilestoneType.FinalReport).IsPassed(now) &&
+            (OfficialReport is null || now >= OfficialReport.SubmittedAt);
+
     public void SubmitFinal(string title, FileRef file, DateTimeOffset now)
     {
         Round.RequireOpen(now);
         Student.RequireActive();
-        Ensure(Status is ThesisStatus.InProgress or ThesisStatus.FinalSubmitted &&
-            _progress.Count == 2 && _progress.All(p => p.IsPublished && now >= p.PublishedAt) &&
-            !Round.GetMilestone(MilestoneType.FinalReport).IsPassed(now) &&
-            (OfficialReport is null || now >= OfficialReport.SubmittedAt), "Final submission closed.");
+        Ensure(CanSubmitFinal(now), "Final submission closed.");
         _reports.Add(new FinalReport(title, file, now, Round.MaxPdfBytes, (OfficialReport?.Version ?? 0) + 1));
         _status = ThesisStatus.FinalSubmitted;
     }

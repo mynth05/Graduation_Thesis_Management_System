@@ -9,19 +9,33 @@ public sealed class ProgressRepository(ThesisDbContext db, ProgressPublisher pub
 {
     public Task<ThesisItem[]> ListAsync(Guid userId, CancellationToken token) =>
         db.Set<Thesis>().Where(t => t.Student.Id == userId || t.Supervisor.Id == userId)
-            .Select(t => new ThesisItem(t.Id, t.Student.FullName, t.Round.Name)).ToArrayAsync(token);
+            .Select(t => new ThesisItem(t.Id, t.Student.FullName, t.Round.Name) { RoundId = t.Round.Id }).ToArrayAsync(token);
 
     public async Task<RoomDto[]> RoomsAsync(Guid userId, DateTimeOffset now, CancellationToken token)
     {
         var rooms = await db.Set<ChatBox>().AsNoTracking()
             .Where(c => c.LecturerId == userId || EF.Property<Thesis>(c, "_thesis").Student.Id == userId)
-            .Include("_thesis.Round").ToListAsync(token);
-        return rooms.Select(c => new RoomDto(c.Id, c.GetThesisId(), c.LecturerId, c.IsClosed(now))).ToArray();
+            .Include("_thesis.Round").Include("_thesis.Student").ToListAsync(token);
+        var ids = rooms.Select(c => c.LecturerId).Distinct().ToArray();
+        var lecturers = await db.DomainUsers.Where(u => ids.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, token);
+        return rooms.Select(c => new RoomDto(c.Id, c.GetThesisId(), c.LecturerId, c.IsClosed(now))
+        {
+            Partner = c.LecturerId == userId ? c.GetStudentName() : lecturers[c.LecturerId]
+        }).ToArray();
     }
 
     public Task<NoticeDto[]> NoticesAsync(Guid userId, CancellationToken token) =>
         db.Set<Notification>().Where(n => n.RecipientId == userId).OrderByDescending(n => n.CreatedAt)
-            .Select(n => new NoticeDto(n.Id, n.Body, n.CreatedAt, n.Type)).ToArrayAsync(token);
+            .Select(n => new NoticeDto(n.Id, n.Body, n.CreatedAt, n.Type, n.ReadAt)).ToArrayAsync(token);
+
+    public async Task MarkReadAsync(User actor, Guid id, DateTimeOffset now, CancellationToken token)
+    {
+        var notice = await db.Set<Notification>().SingleOrDefaultAsync(
+            n => n.Id == id && n.RecipientId == actor.Id, token) ?? throw new KeyNotFoundException();
+        notice.MarkRead(actor, now);
+        await db.SaveChangesAsync(token);
+    }
 
     private IQueryable<Thesis> SelectThesis(Guid id, bool room) => room
         ? db.Set<Thesis>().Where(t => db.Set<ChatBox>().Any(c => c.Id == id && EF.Property<Guid>(c, "ThesisId") == t.Id))
@@ -61,6 +75,10 @@ public sealed class ProgressRepository(ThesisDbContext db, ProgressPublisher pub
                 if (roundId == Guid.Empty) throw new KeyNotFoundException();
                 await db.Database.SqlQuery<Guid>($"SELECT Id FROM Rounds WHERE Id = {roundId} FOR UPDATE")
                     .ToListAsync(token);
+                // UC09 khóa Theses. Giữ thứ tự Rounds rồi Theses và đọc lại sau khi lấy khóa.
+                if (!room)
+                    await db.Database.SqlQuery<Guid>($"SELECT Id FROM Theses WHERE Id = {id} FOR UPDATE")
+                        .ToListAsync(token);
                 change = update(await LoadAsync(id, room, true, token));
                 if (change.Event is not null) db.Add(change.Event.Notice);
                 await db.SaveChangesAsync(token);

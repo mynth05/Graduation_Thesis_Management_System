@@ -25,11 +25,5 @@ public static class AccountRoles
     public const string LecturerRole = nameof(Lecturer);
     public const string StudentRole = nameof(Student);
 
-    public static string For(User user) => user switch
-    {
-        Admin => AdminRole,
-        Lecturer => LecturerRole,
-        Student => StudentRole,
-        _ => throw new InvalidOperationException("Loại tài khoản chưa được hỗ trợ.")
-    };
+    public static string For(User user) => user.GetRole().ToString();
 }

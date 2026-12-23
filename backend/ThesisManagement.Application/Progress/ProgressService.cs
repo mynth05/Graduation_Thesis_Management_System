@@ -12,6 +12,9 @@ public sealed class ProgressService(IProgressRepository repository, ICurrentUser
     public Task<ThesisItem[]> ListAsync(CancellationToken token) => repository.ListAsync(Actor.Id, token);
     public Task<NoticeDto[]> NoticesAsync(CancellationToken token) => repository.NoticesAsync(Actor.Id, token);
 
+    public Task MarkReadAsync(Guid id, CancellationToken token) =>
+        repository.MarkReadAsync(Actor, id, clock.GetUtcNow(), token);
+
     private void RequireAccess(Thesis thesis, bool? student = null)
     {
         if (student != false && Actor.Id == thesis.Student.Id) return;
@@ -34,7 +37,11 @@ public sealed class ProgressService(IProgressRepository repository, ICurrentUser
         RequireAccess(thesis);
         return new(id, thesis.Progress.Select((stage, index) => new StageDto(index + 1, stage.SubmissionDeadline.At,
             stage.CommentDeadline.At, stage.Versions.Select(Describe).ToArray(), Comment(stage))).ToArray(),
-            thesis.Reports.Select(Describe).ToArray());
+            thesis.Reports.Select(Describe).ToArray())
+        {
+            CanSubmitFinal = thesis.CanSubmitFinal(clock.GetUtcNow()),
+            MaxPdfBytes = thesis.Round.MaxPdfBytes
+        };
     }
 
     public async Task<StudentOutcome> PublishedAsync(Guid id, CancellationToken token)

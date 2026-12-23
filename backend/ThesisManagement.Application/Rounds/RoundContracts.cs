@@ -6,7 +6,10 @@ namespace ThesisManagement.Application.Rounds;
 public sealed record RoundOptions(int DefaultCapacity, int CreditLimit = 8, long MaxPdfBytes = 100L * 1024 * 1024);
 public sealed record MilestoneDto(MilestoneType Type, DateTimeOffset At);
 public sealed record CreateRoundRequest(string Name, string AcademicYear, IReadOnlyList<MilestoneDto> Milestones);
-public sealed record QuotaDto(Guid LecturerId, int Capacity, int Accepted);
+public sealed record QuotaDto(Guid LecturerId, int Capacity, int Accepted)
+{
+    public string? LecturerName { get; init; }
+}
 public sealed record RoundDto(Guid Id, string Name, string AcademicYear, RoundStatus Status, int CreditLimit,
     IReadOnlyList<MilestoneDto> Milestones, IReadOnlyList<QuotaDto> Quotas);
 public sealed record EligibilityDto(Guid RoundId, Guid StudentId, string StudentCode, int? RemainingCredits,

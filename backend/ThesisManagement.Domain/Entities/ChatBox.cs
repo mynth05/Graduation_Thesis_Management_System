@@ -32,6 +32,7 @@ public sealed class ChatBox : Entity
         CreatedAt = createdAt;
     }
 
+    public string GetStudentName() => _thesis.Student.FullName;
     public Guid GetThesisId() => _thesis.Id;
     public bool IsClosed(DateTimeOffset now) => _thesis.Round.IsClosed(now);
     public Guid LecturerId { get; private set; }

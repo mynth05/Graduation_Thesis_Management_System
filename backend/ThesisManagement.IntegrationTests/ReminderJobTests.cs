@@ -27,6 +27,43 @@ public sealed class ReminderJobTests
     }
 
     [MySqlFact]
+    public async Task CustomHorizonFindsFiveDayDeadlineAndDeduplicatesAcrossRestarts()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var now = DateTimeOffset.UnixEpoch.AddYears(56);
+        var admin = new Admin("admin", "Admin");
+        var round = new ThesisRound("Test", "2026", Enum.GetValues<MilestoneType>()
+            .Select(t => new Milestone(t, now.AddDays((int)t * 3 - 1))));
+        var student = admin.CreateStudent("student", "Student", "001");
+        var entry = round.Enroll(student, 8, now);
+        var quota = round.SetQuota(admin.CreateLecturer("l", "L", new Department("IT")), 1, now);
+        round.Open(now);
+        entry.Register(quota, now).Approve(now);
+        await using (var seed = database.CreateContext())
+        {
+            seed.Add(round);
+            await seed.SaveChangesAsync();
+        }
+
+        var probe = new Probe(database);
+        async Task<int> Run(params int[] days)
+        {
+            await using var db = database.CreateContext();
+            var planner = new ReminderPlanner([], new ReminderSchedule(days));
+            return await new ReminderJob(db, new Clock(now), planner, new ProgressPublisher([probe])).RunAsync(default);
+        }
+
+        Assert.Equal(0, await Run(3, 1));
+        Assert.Equal(1, (await Task.WhenAll(Run(5, 5), Run(5, 2))).Sum());
+        Assert.Equal(0, await Run(5));
+        Assert.Single(probe.Delivered);
+        await using var check = database.CreateContext();
+        var notice = await check.Set<Notification>().SingleAsync();
+        Assert.Equal(student.Id, notice.RecipientId);
+        Assert.Contains(":FirstProgress:", notice.ReminderKey!);
+    }
+
+    [MySqlFact]
     public async Task ConcurrentJobsNotifyOncePerWindowAfterCommitAndFollowRescheduling()
     {
         await using var database = await MySqlDatabase.CreateAsync();

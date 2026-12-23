@@ -20,6 +20,16 @@ public sealed class AccountPolicyTests
         Assert.Equal(allowed, _policy.Accepts(email));
 
     [Fact]
+    public void PolymorphicRolesMatchJwtPolicies()
+    {
+        var admin = new Admin("a", "A");
+        User[] users = [admin, admin.CreateStudent("s", "S", "01"),
+            admin.CreateLecturer("l", "L", new Department("IT"))];
+        Assert.Equal(new[] { AccountRoles.AdminRole, AccountRoles.StudentRole, AccountRoles.LecturerRole },
+            users.Select(user => user.GetRole().ToString()));
+    }
+
+    [Fact]
     public void DomainUserIsTheSourceOfAccountRole()
     {
         var admin = new Admin("admin", "Administrator");
