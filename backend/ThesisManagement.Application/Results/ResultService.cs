@@ -14,9 +14,11 @@ public sealed class WeightOptions
 }
 
 public sealed record PendingScoreDto(ScoreType Type, Guid ExaminerId, string ExaminerName);
+public sealed record RecordedScoreDto(ScoreType Type, Guid ExaminerId, string ExaminerName, decimal Value);
 public sealed record ResultRowDto(Guid ThesisId, string StudentCode, string StudentName, Guid? CommitteeId,
     decimal? Supervisor, decimal? Reviewer, decimal? Defense, decimal? Total,
-    bool Published, DateTimeOffset? PublishedAt, IReadOnlyList<PendingScoreDto> Missing);
+    bool Published, DateTimeOffset? PublishedAt, IReadOnlyList<PendingScoreDto> Missing,
+    IReadOnlyList<RecordedScoreDto> Scores);
 public sealed record PublishInput(Guid? CommitteeId);
 public sealed record CorrectionInput(ScoreType Type, Guid ExaminerId, decimal Value, string Reason);
 public sealed record ReopenInput(DateTimeOffset Until, string Reason);
@@ -151,6 +153,8 @@ public sealed class ResultService(IResultRepository repository, ICurrentUser cur
         return new ResultRowDto(thesis.Id, thesis.Student.StudentCode, thesis.Student.FullName, thesis.Committee?.Id,
             grades?.Supervisor ?? First(ScoreType.Supervisor), grades?.Reviewer ?? First(ScoreType.Reviewer),
             grades?.Defense ?? result.CommitteeScore(strategy), grades?.Total, result.IsPublished, result.PublishedAt,
-            missing.Select(m => new PendingScoreDto(m.Type, m.Examiner.Id, m.Examiner.FullName)).ToArray());
+            missing.Select(m => new PendingScoreDto(m.Type, m.Examiner.Id, m.Examiner.FullName)).ToArray(),
+            result.Scores.OrderBy(s => s.Type).ThenBy(s => s.Examiner.FullName)
+                .Select(s => new RecordedScoreDto(s.Type, s.Examiner.Id, s.Examiner.FullName, s.Value)).ToArray());
     }
 }
