@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ThesisManagement.Application.Results;
+using ThesisManagement.Application.Rounds;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
 
@@ -51,6 +52,13 @@ public sealed class ResultRepository(ThesisDbContext db) : IResultRepository, IR
 {
     public void AddNotification(Notification notification) => db.Add(notification);
     public void AddEntry(ResultEvent change) => db.Add(new ResultJournalEntry(change));
+    public void AddEntry(RoundChange change)
+    {
+        // Đợt thay đổi thì tăng Revision như các thao tác khác trên đợt.
+        var revision = db.Entry(db.Rounds.Local.Single(r => r.Id == change.RoundId)).Property<long>("Revision");
+        revision.CurrentValue = checked(revision.CurrentValue + 1);
+        db.RoundChanges.Add(change);
+    }
 
     private IQueryable<Thesis> Theses => db.Set<Thesis>()
         .Include(t => t.Student)

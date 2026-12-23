@@ -193,8 +193,51 @@ public sealed class ResultServiceTests
     }
 
     [Fact]
+    public async Task ReopenedScoreEntryAcceptsMissingScoreAfterRoundEnd()
+    {
+        _clock.Now = Day(5);
+        var until = Day(6);
+        Assert.Throws<InvalidOperationException>(() =>
+            _incomplete.Result.Record(new DefenseScoreSheet(_member, 7, "Ổn"), Day(5)));
+
+        await ServiceFor(_admin).ReopenAsync(_round.Id, new ReopenInput(until, "Ủy viên ốm"), default);
+        Assert.Contains("Ủy viên ốm", Assert.Single(_repository.RoundEntries).Detail);
+        Assert.Equal(_member.Id, Assert.Single(_repository.Alerts).RecipientId);
+        _incomplete.Result.Record(new DefenseScoreSheet(_member, 7, "Ổn"), Day(5));
+
+        // Chức năng khác vẫn khóa; chưa hết hạn mới thì chưa công bố, hết hạn mới thì khóa nhập điểm.
+        Assert.Throws<InvalidOperationException>(() => _round.SetQuota(_supervisor, 9, Day(5)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ServiceFor(_admin).PublishAsync(_round.Id, null, default));
+        _clock.Now = until;
+        Assert.Throws<InvalidOperationException>(() =>
+            _incomplete.Result.Revise(_member, ScoreType.Defense, 8, "Sửa", until));
+        await ServiceFor(_admin).PublishAsync(_round.Id, null, default);
+        Assert.True(_incomplete.Result.IsPublished);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            ServiceFor(_admin).ReopenAsync(_round.Id, new ReopenInput(Day(7), "Lý do"), default));
+    }
+
+    [Fact]
+    public async Task ReopeningNeedsPassedDeadlineFutureDateAndReason()
+    {
+        var service = ServiceFor(_admin);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ReopenAsync(_round.Id, new ReopenInput(Day(6), " "), default));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ReopenAsync(_round.Id, new ReopenInput(_clock.Now, "Lý do"), default));
+        _clock.Now = ScoreDeadline.AddMinutes(-1);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ReopenAsync(_round.Id, new ReopenInput(Day(6), "Lý do"), default));
+        Assert.Null(_round.ScoreEntryReopenedUntil);
+        Assert.Empty(_repository.RoundEntries);
+    }
+
+    [Fact]
     public async Task OnlyAdminCanPublish()
     {
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            ServiceFor(_chair).ReopenAsync(_round.Id, new ReopenInput(Day(6), "Lý do"), default));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             ServiceFor(_chair).PublishAsync(_round.Id, null, CancellationToken.None));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
@@ -218,6 +261,8 @@ public sealed class ResultServiceTests
         public List<Notification> Alerts { get; } = [];
         public void AddNotification(Notification notification) => Alerts.Add(notification);
         public void AddEntry(ResultEvent change) => Entries.Add(change);
+        public List<RoundChange> RoundEntries { get; } = [];
+        public void AddEntry(RoundChange change) => RoundEntries.Add(change);
 
         private IReadOnlyList<ResultItem> Items => theses.Select(t => new ResultItem(t, t.Result)).ToList();
 

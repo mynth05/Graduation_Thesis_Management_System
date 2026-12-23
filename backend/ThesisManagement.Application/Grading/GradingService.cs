@@ -52,7 +52,7 @@ public sealed class GradingService(IGradingRepository repository, ICurrentUser c
                 x.item.Thesis.Student.FullName, x.item.Thesis.OfficialReport?.Title,
                 x.roles.Select(role => new OwnScoreDto(role.Type,
                     x.item.Result?.Find(role.Type, lecturer.Id)?.Value)).ToArray(),
-                x.item.Thesis.Round.Date(MilestoneType.ScoreEntry), x.item.Result?.IsPublished == true))
+                x.item.Thesis.Round.ScoreDeadline, x.item.Result?.IsPublished == true))
             .ToArray();
     }
 

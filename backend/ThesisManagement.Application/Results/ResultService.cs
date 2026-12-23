@@ -19,6 +19,7 @@ public sealed record ResultRowDto(Guid ThesisId, string StudentCode, string Stud
     bool Published, DateTimeOffset? PublishedAt, IReadOnlyList<PendingScoreDto> Missing);
 public sealed record PublishInput(Guid? CommitteeId);
 public sealed record CorrectionInput(ScoreType Type, Guid ExaminerId, decimal Value, string Reason);
+public sealed record ReopenInput(DateTimeOffset Until, string Reason);
 public sealed record MyResultDto(Guid ThesisId, string RoundName, decimal Supervisor, decimal Reviewer,
     decimal Defense, decimal Total, DateTimeOffset PublishedAt);
 
@@ -34,6 +35,7 @@ public interface IResultJournal
 {
     void AddNotification(Notification notification);
     void AddEntry(ResultEvent change);
+    void AddEntry(RoundChange change);
 }
 
 public interface IResultRepository
@@ -78,6 +80,27 @@ public sealed class ResultService(IResultRepository repository, ICurrentUser cur
                 journal.AddNotification(new Notification(item.Thesis.Student.Id, NotificationType.Result,
                     $"Kết quả đồ án đã được công bố, điểm tổng hợp {total}.", now));
             }
+            return items.Select(Row).OrderBy(r => r.StudentCode).ToArray();
+        }, token);
+    }
+
+    // P1: còn thiếu điểm khi đã hết hạn thì mở lại hạn nhập điểm, kèm lý do, nhật ký và báo người còn thiếu.
+    public Task<ResultRowDto[]> ReopenAsync(Guid roundId, ReopenInput input, CancellationToken token)
+    {
+        var admin = Admin();
+        if (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 1000)
+            throw new ArgumentException("Reason required, at most 1000 characters.");
+        return repository.ChangeAsync(roundId, admin.Id, null, items =>
+        {
+            var now = clock.GetUtcNow();
+            var pending = items.Where(i => !i.Result.IsPublished).SelectMany(i => i.Result.MissingScores()).ToArray();
+            if (pending.Length == 0) throw new InvalidOperationException("No missing scores.");
+            items[0].Thesis.Round.ReopenScoreEntry(input.Until, now);
+            journal.AddEntry(new RoundChange(roundId, admin.Id, RoundAction.ScoreEntryReopened, now,
+                $"Hạn mới {input.Until:O}. Lý do: {input.Reason.Trim()}"));
+            foreach (var examinerId in pending.Select(p => p.Examiner.Id).Distinct())
+                journal.AddNotification(new Notification(examinerId, NotificationType.Result,
+                    $"Hạn nhập điểm được mở lại đến {input.Until.ToUniversalTime():dd/MM/yyyy HH:mm} (UTC), bạn còn điểm chưa nhập.", now));
             return items.Select(Row).OrderBy(r => r.StudentCode).ToArray();
         }, token);
     }

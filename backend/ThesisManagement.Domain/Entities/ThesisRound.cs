@@ -33,6 +33,9 @@ public sealed class ThesisRound : Entity
     public string AcademicYear { get; private set; } = null!;
     public DateTimeOffset? OpenedAt { get; private set; }
     public DateTimeOffset? ArchivedAt { get; private set; }
+    // UC14: hạn nhập điểm mới khi quản trị mở lại; null nếu chưa mở lại lần nào.
+    public DateTimeOffset? ScoreEntryReopenedUntil { get; private set; }
+    public DateTimeOffset ScoreDeadline => ScoreEntryReopenedUntil ?? Date(MilestoneType.ScoreEntry);
     public int CreditLimit { get; private set; }
     public long MaxPdfBytes { get; private set; }
     private readonly List<Milestone> _milestones = [];
@@ -133,6 +136,23 @@ public sealed class ThesisRound : Entity
     public bool IsClosed(DateTimeOffset now) => ArchivedAt is not null || now >= Date(MilestoneType.RoundEnd);
     // UC15, UC20: sau ngày kết thúc vẫn xử lý nốt kết quả được, cho đến khi đợt lưu trữ.
     internal void RequireNotArchived() => Ensure(ArchivedAt is null, "Round archived.");
+
+    // Mở lại hạn nhập điểm đã qua, kể cả sau RoundEnd; các chức năng khác của đợt vẫn khóa.
+    public void ReopenScoreEntry(DateTimeOffset until, DateTimeOffset now)
+    {
+        RequireNotArchived();
+        Ensure(OpenedAt is not null && now >= ScoreDeadline, "Score entry still open.");
+        if (until <= now) throw new ArgumentException("Deadline must be in the future.", nameof(until));
+        ScoreEntryReopenedUntil = until;
+    }
+
+    internal void RequireScoreEntryOpen(DateTimeOffset now)
+    {
+        RequireNotArchived();
+        if (ScoreEntryReopenedUntil is null) RequireOpen(now);
+        Ensure(now < ScoreDeadline, "Score entry closed.");
+    }
+
     internal void RequireOpen(DateTimeOffset now) =>
         Ensure(now >= Date(MilestoneType.RegistrationStart) && StatusAt(now) == RoundStatus.Open, "Round not open.");
 }

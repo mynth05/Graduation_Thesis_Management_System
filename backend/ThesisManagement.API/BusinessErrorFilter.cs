@@ -41,6 +41,8 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Outside defense period." } => (409, "Khung giờ phải sau hạn phản biện, trước hạn nhập điểm và chưa diễn ra."),
             InvalidOperationException { Message: "Defense started." } => (409, "Buổi bảo vệ đã bắt đầu, không sửa được thành viên."),
             InvalidOperationException { Message: "Published review required." } => (409, "Đồ án chưa có đánh giá phản biện được công bố hoặc đã được xếp hội đồng."),
+            InvalidOperationException { Message: "Score entry still open." } => (409, "Hạn nhập điểm chưa qua, không cần mở lại."),
+            InvalidOperationException { Message: "No missing scores." } => (409, "Không còn điểm nào thiếu."),
             InvalidOperationException { Message: "Score entry closed." } => (409, "Đã hết hạn nhập điểm hoặc kết quả đã công bố; chỉ quản trị được chỉnh sửa."),
             InvalidOperationException { Message: "Score locked or unauthorized." } => (409, "Chưa đến thời điểm nhập loại điểm này hoặc điểm đã bị khóa."),
             InvalidOperationException { Message: "Publication too early." } => (409, "Chưa hết hạn nhập điểm hoặc buổi bảo vệ chưa kết thúc."),

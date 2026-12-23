@@ -88,7 +88,11 @@ public sealed class ThesisLifecycleTests
         ], theses.Select(t => t.Id).ToArray()), default);
     }
 
-    private static async Task RecordAsync(MySqlDatabase database, Guid thesisId, params Score[] scores)
+    private static async Task RecordAsync(MySqlDatabase database, Guid thesisId, params Score[] scores) =>
+        await RecordAtAsync(database, thesisId, Day(8), scores);
+
+    private static async Task RecordAtAsync(MySqlDatabase database, Guid thesisId, DateTimeOffset at,
+        params Score[] scores)
     {
         await using var db = database.CreateContext();
         var repository = new GradingRepository(db);
@@ -104,7 +108,7 @@ public sealed class ThesisLifecycleTests
                     SupervisorScore => new SupervisorScore(examiner, score.Value),
                     ReviewerScore => new ReviewerScore(examiner, score.Value),
                     _ => new DefenseScoreSheet(examiner, score.Value, "Tốt")
-                }, Day(8));
+                }, at);
             }
             return true;
         }, default);
@@ -303,6 +307,41 @@ public sealed class ThesisLifecycleTests
         await using (var db = database.CreateContext())
             await db.Roster.Where(r => r.AdminId == _admin.Id && r.UserId == second.Student.Id).ExecuteDeleteAsync();
         await Change(_admin);
+    }
+
+    // UC14, UC15: thiếu điểm khi đợt đã kết thúc thì mở lại hạn, nhập bù rồi công bố và lưu trữ.
+    [MySqlFact]
+    public async Task ReopenedScoreEntryUnblocksArchive()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var thesis = Reviewed("01");
+        await SaveAsync(database, thesis);
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, thesis);
+        await RecordAsync(database, thesis.Id, new SupervisorScore(_supervisor, 8), new ReviewerScore(_reviewer, 8),
+            new DefenseScoreSheet(_chair, 8), new DefenseScoreSheet(_reviewer, 8));
+
+        async Task<ResultRowDto[]> Results(Func<ResultService, Task<ResultRowDto[]>> run)
+        {
+            await using var db = database.CreateContext();
+            var repository = new ResultRepository(db);
+            return await run(new ResultService(repository, new Actor(_admin), _clock,
+                new ScoreWeights(0.2m, 0.3m, 0.5m), new AverageOfThreeSheets(), repository));
+        }
+        var late = new DefenseScoreSheet(_secretary, 8);
+        _clock.Now = Day(12);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RecordAtAsync(database, thesis.Id, Day(12), late));
+        await Results(s => s.ReopenAsync(thesis.Round.Id, new ReopenInput(Day(13), "Thư ký ốm"), default));
+        await RecordAtAsync(database, thesis.Id, Day(12), late);
+
+        _clock.Now = Day(13);
+        Assert.True(Assert.Single(await Results(s => s.PublishAsync(thesis.Round.Id, null, default))).Published);
+        await using (var db = database.CreateContext())
+            Assert.Equal(8m, (await Statistics(db).ArchiveAsync(thesis.Round.Id, default)).AverageScore);
+        await using var check = database.CreateContext();
+        Assert.Equal(Day(13), (await check.Rounds.SingleAsync()).ScoreEntryReopenedUntil);
+        Assert.Contains("Thư ký ốm", (await check.RoundChanges
+            .SingleAsync(c => c.Action == RoundAction.ScoreEntryReopened)).Detail);
     }
 
     // UC20: sinh viên không nộp báo cáo cuối không làm kẹt đợt.
