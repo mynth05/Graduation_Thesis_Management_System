@@ -12,7 +12,7 @@ using ThesisManagement.Infrastructure.Persistence;
 namespace ThesisManagement.IntegrationTests;
 
 // Luồng phản biện, hội đồng, điểm và lưu trữ trên MySQL; mỗi bước dùng DbContext riêng.
-public sealed class ThesisLifecycleTests
+public sealed partial class ThesisLifecycleTests
 {
     private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static DateTimeOffset Day(double day) => Start.AddDays(day);
