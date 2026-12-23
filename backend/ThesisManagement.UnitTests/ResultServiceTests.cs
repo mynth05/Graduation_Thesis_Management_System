@@ -234,6 +234,18 @@ public sealed class ResultServiceTests
     }
 
     [Fact]
+    public async Task ReopeningRequiresManagingWholeRound()
+    {
+        _repository.ManagesRound = false;
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            ServiceFor(_admin).ReopenAsync(_round.Id, new ReopenInput(Day(6), "Lý do"), default));
+        Assert.Null(_round.ScoreEntryReopenedUntil);
+        Assert.Empty(_repository.RoundEntries);
+        Assert.Empty(_repository.Alerts);
+    }
+
+    [Fact]
     public async Task OnlyAdminCanPublish()
     {
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
@@ -274,5 +286,8 @@ public sealed class ResultServiceTests
 
         public Task<IReadOnlyList<ResultItem>> PublishedForStudentAsync(Guid studentId, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<ResultItem>>(Items.Where(i => i.Thesis.Student.Id == studentId).ToList());
+        public bool ManagesRound { get; set; } = true;
+        public Task<bool> ManagesRoundAsync(Guid roundId, Guid adminId, CancellationToken token) =>
+            Task.FromResult(ManagesRound);
     }
 }

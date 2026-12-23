@@ -344,6 +344,43 @@ public sealed partial class ThesisLifecycleTests
             .SingleAsync(c => c.Action == RoundAction.ScoreEntryReopened)).Detail);
     }
 
+    // UC15: hạn nhập điểm dùng chung cả đợt, quản trị chỉ quản lý một phần sinh viên không được mở lại.
+    [MySqlFact]
+    public async Task OnlyFullRoundManagerReopensScoreEntry()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var first = Reviewed("01");
+        var second = Reviewed("02", first.Round);
+        await SaveAsync(database, first, second);
+        var partial = new Admin("partial", "Partial");
+        await using (var db = database.CreateContext())
+        {
+            db.Add(partial);
+            db.Roster.Add(new RosterEntry(partial.Id, "2026", first.Student.Id));
+            await db.SaveChangesAsync();
+        }
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, first, second);
+        _clock.Now = Day(12);
+
+        async Task Reopen(Admin admin)
+        {
+            await using var db = database.CreateContext();
+            var repository = new ResultRepository(db);
+            await new ResultService(repository, new Actor(admin), _clock, new ScoreWeights(0.2m, 0.3m, 0.5m),
+                    new AverageOfThreeSheets(), repository)
+                .ReopenAsync(first.Round.Id, new ReopenInput(Day(13), "Thiếu điểm"), default);
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Reopen(partial));
+        await using (var db = database.CreateContext())
+            Assert.Null((await db.Rounds.SingleAsync()).ScoreEntryReopenedUntil);
+
+        await Reopen(_admin);
+        await using var check = database.CreateContext();
+        Assert.Equal(Day(13), (await check.Rounds.SingleAsync()).ScoreEntryReopenedUntil);
+    }
+    
     // UC20: sinh viên không nộp báo cáo cuối không làm kẹt đợt.
     [MySqlFact]
     public async Task UnfinishedThesisIsClosedThenRoundIsArchived()
