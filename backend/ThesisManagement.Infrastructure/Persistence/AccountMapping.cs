@@ -4,7 +4,7 @@ using ThesisManagement.Domain.Entities;
 
 namespace ThesisManagement.Infrastructure.Persistence;
 
-internal sealed class AccountMapping : IEntityTypeConfiguration<User>, IEntityTypeConfiguration<Department>,
+internal sealed class AccountMapping : IEntityTypeConfiguration<User>,
     IEntityTypeConfiguration<Lecturer>, IEntityTypeConfiguration<Student>, IEntityTypeConfiguration<RosterEntry>
 {
     public void Configure(EntityTypeBuilder<User> b)
@@ -19,16 +19,12 @@ internal sealed class AccountMapping : IEntityTypeConfiguration<User>, IEntityTy
             .HasValue<Lecturer>("Lecturer").HasValue<Admin>("Admin");
     }
 
-    public void Configure(EntityTypeBuilder<Department> b)
-    {
-        b.Property(x => x.Id).ValueGeneratedNever();
-        b.Property(x => x.Name).HasMaxLength(255);
-    }
-
     public void Configure(EntityTypeBuilder<Student> b)
     {
         b.Property(x => x.StudentCode).HasMaxLength(64);
         b.HasIndex(x => x.StudentCode).IsUnique();
+        b.HasOne(x => x.Department).WithMany().HasForeignKey("StudentDepartmentId")
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     public void Configure(EntityTypeBuilder<Lecturer> b)

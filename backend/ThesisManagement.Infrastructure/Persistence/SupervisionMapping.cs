@@ -29,6 +29,7 @@ internal sealed class SupervisionMapping : IEntityTypeConfiguration<SupervisionR
         b.HasOne(x => x.Round).WithMany().HasForeignKey("RoundId").IsRequired().OnDelete(DeleteBehavior.Restrict);
         b.HasIndex("RoundId", "StudentId").IsUnique();
         b.Property<ThesisStatus>("_status").HasColumnName("Status").HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.IneligibilityReason).HasMaxLength(1000);
         b.HasMany(x => x.Progress).WithOne("_thesis").HasForeignKey("ThesisId").IsRequired();
         b.Navigation(x => x.Progress).HasField("_progress").UsePropertyAccessMode(PropertyAccessMode.Field);
         b.HasMany(x => x.Reports).WithOne().HasForeignKey("ThesisId").IsRequired();
@@ -38,8 +39,10 @@ internal sealed class SupervisionMapping : IEntityTypeConfiguration<SupervisionR
         b.Ignore(x => x.ReviewerChat);
         b.Ignore(x => x.OfficialReport);
         // Ánh xạ phân hệ phản biện, hội đồng và điểm sẽ được tích hợp riêng.
-        b.Ignore(x => x.Review);
-        b.Ignore(x => x.Committee);
+        b.HasOne(x => x.Review).WithOne().HasForeignKey<ReviewAssignment>("ThesisId").IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Committee).WithMany().HasForeignKey("CommitteeId").IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.Result);
     }
 

@@ -68,7 +68,7 @@ public sealed class DomainTests
         thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
         thesis.ConfirmEligibility(Day(4));
         var review = thesis.AssignReviewer(_reviewer, Day(4));
-        review.Evaluate("Ready", Day(4));
+        review.Evaluate("Ready", "Gaps", "Why?", Day(4));
         if (publish) review.Publish(Day(4));
         return thesis;
     }
@@ -518,9 +518,9 @@ public sealed class DomainTests
     public void ReviewLockedAfterPublication()
     {
         var review = Reviewed().Review!;
-        Assert.Throws<InvalidOperationException>(() => review.Evaluate("Replacement", Day(4)));
+        Assert.Throws<InvalidOperationException>(() => review.Evaluate("Replacement", null, null, Day(4)));
         Assert.Throws<InvalidOperationException>(() => review.Publish(Day(4)));
-        Assert.Equal("Ready", review.Evaluation!.Content);
+        Assert.Equal("Ready", review.Evaluation!.Strengths);
     }
 
     [Fact]
@@ -830,5 +830,95 @@ public sealed class DomainTests
         Assert.Throws<InvalidOperationException>(() => _round.SetQuota(_supervisor, 2, Day(5)));
         Assert.True(_student.IsEligible);
         Assert.Equal(1, _quota.Capacity);
+    }
+
+    [Fact]
+    public void ReviewDraftRequiresSomeContent()
+    {
+        var review = Reviewed(publish: false).Review!;
+        Assert.Throws<ArgumentException>(() => review.Evaluate(" ", null, "", Day(4)));
+        Assert.Equal("Ready", review.Evaluation!.Strengths);
+    }
+
+    [Fact]
+    public void ReviewPartRejectsTooLongTextWithoutChangingDraft()
+    {
+        var review = Reviewed(publish: false).Review!;
+        var text = new string('a', ReviewEvaluation.MaxPartLength + 1);
+        Assert.Throws<ArgumentException>(() => review.Evaluate(text, "Gaps", "Why?", Day(4)));
+        Assert.Equal("Ready", review.Evaluation!.Strengths);
+    }
+
+    [Fact]
+    public void ReviewClosesAtPeerReviewDeadline()
+    {
+        var review = Reviewed(publish: false).Review!;
+        var deadline = Day(4).AddMinutes(30);
+        Assert.Throws<InvalidOperationException>(() => review.Evaluate("Late", "Gaps", "Why?", deadline));
+        Assert.Throws<InvalidOperationException>(() => review.Publish(deadline));
+        Assert.False(review.Evaluation!.IsPublished);
+    }
+
+    [Fact]
+    public void SupervisorCanRejectDefenseWithReason()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        thesis.RejectEligibility("Chưa hoàn thành chương thực nghiệm", Day(4));
+        Assert.Equal(ThesisStatus.NotEligible, thesis.Status);
+        Assert.Equal("Chưa hoàn thành chương thực nghiệm", thesis.IneligibilityReason);
+        Assert.Equal(Day(4), thesis.IneligibleAt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void DefenseRejectionRequiresReason(string reason)
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        Assert.Throws<ArgumentException>(() => thesis.RejectEligibility(reason, Day(4)));
+        Assert.Equal(ThesisStatus.FinalSubmitted, thesis.Status);
+    }
+
+    [Fact]
+    public void DefenseRejectionRequiresFinalReport()
+    {
+        var thesis = WithComments();
+        Assert.Throws<InvalidOperationException>(() => thesis.RejectEligibility("Thiếu báo cáo", Day(4)));
+    }
+
+    [Fact]
+    public void RejectedThesisCannotContinue()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        thesis.RejectEligibility("Chưa đạt", Day(4));
+        Assert.Throws<InvalidOperationException>(() => thesis.ConfirmEligibility(Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.AssignReviewer(_reviewer, Day(4)));
+        Assert.Throws<InvalidOperationException>(() => thesis.SubmitFinal("New title", _pdf, BeforeDay(4)));
+    }
+
+    [Fact]
+    public void DefenseRejectionAcceptsMaximumReasonLength()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        var reason = new string('a', Thesis.MaxIneligibilityReasonLength);
+        thesis.RejectEligibility($"  {reason}  ", Day(4));
+        Assert.Equal(ThesisStatus.NotEligible, thesis.Status);
+        Assert.Equal(reason, thesis.IneligibilityReason);
+    }
+
+    [Fact]
+    public void DefenseRejectionRejectsTooLongReasonWithoutChangingState()
+    {
+        var thesis = WithComments();
+        thesis.SubmitFinal("Title", _pdf, BeforeDay(4));
+        var reason = new string('a', Thesis.MaxIneligibilityReasonLength + 1);
+        Assert.Throws<ArgumentException>(() => thesis.RejectEligibility(reason, Day(4)));
+        Assert.Equal(ThesisStatus.FinalSubmitted, thesis.Status);
+        Assert.Null(thesis.IneligibilityReason);
+        Assert.Null(thesis.IneligibleAt);
     }
 }

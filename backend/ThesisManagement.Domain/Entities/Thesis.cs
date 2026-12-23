@@ -23,6 +23,8 @@ public sealed class Thesis : Entity
 
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? EligibleAt { get; private set; }
+    public string? IneligibilityReason { get; private set; }
+    public DateTimeOffset? IneligibleAt { get; private set; }
     public Student Student { get; private set; } = null!;
     public Lecturer Supervisor { get; private set; } = null!;
     public ThesisRound Round { get; private set; } = null!;
@@ -63,11 +65,43 @@ public sealed class Thesis : Entity
         _status = ThesisStatus.Eligible;
     }
 
+    public const int MaxIneligibilityReasonLength = 1000;
+
+    // Quyết định khóa bản báo cáo cuối hiện tại: sau đó sinh viên không nộp lại được
+    // (SubmitFinal chỉ nhận khi trạng thái là InProgress hoặc FinalSubmitted).
+    public void RejectEligibility(string reason, DateTimeOffset now)
+    {
+        Round.RequireOpen(now);
+        Ensure(Status == ThesisStatus.FinalSubmitted && now >= OfficialReport?.SubmittedAt, "Final report required.");
+        Refuse(reason, now);
+    }
+
+    // UC20: quản trị kết thúc đồ án dừng trước khi bảo vệ để đợt lưu trữ được; tính 0 điểm như đồ án bị từ chối.
+    public void Close(string reason, DateTimeOffset now)
+    {
+        Round.RequireNotArchived();
+        Ensure(now >= Round.Date(MilestoneType.Publication), "Round not finished.");
+        Ensure(Status is ThesisStatus.InProgress or ThesisStatus.FinalSubmitted or ThesisStatus.Eligible
+            or ThesisStatus.UnderReview, "Thesis already defended.");
+        Refuse(reason, now);
+    }
+
+    private void Refuse(string reason, DateTimeOffset now)
+    {
+        var trimmed = Required(reason);
+        if (trimmed.Length > MaxIneligibilityReasonLength) throw new ArgumentException("Reason too long.");
+        IneligibilityReason = trimmed;
+        IneligibleAt = now;
+        _status = ThesisStatus.NotEligible;
+    }
+
     public ReviewAssignment AssignReviewer(Lecturer reviewer, DateTimeOffset now)
     {
         Round.RequireOpen(now);
         reviewer.RequireActive();
-        Ensure(Status == ThesisStatus.Eligible && now >= EligibleAt && reviewer.Id != Supervisor.Id, "Invalid review assignment.");
+        Ensure(reviewer.Id != Supervisor.Id, "Reviewer is supervisor.");
+        Ensure(Status == ThesisStatus.Eligible && Review is null && now >= EligibleAt, "Thesis not eligible.");
+        Ensure(!Round.GetMilestone(MilestoneType.PeerReview).IsPassed(now), "Review period closed.");
         Review = new ReviewAssignment(Round, reviewer, now);
         _status = ThesisStatus.UnderReview;
         return Review;
@@ -84,7 +118,8 @@ public sealed class Thesis : Entity
         _chats.Add(chat);
         return chat;
     }
-
+    // UC15: công bố kết quả thì lưu trạng thái Published để truy vấn theo trạng thái được.
+    internal void MarkPublished() => _status = ThesisStatus.Published;
     public void Schedule(Committee committee, DateTimeOffset now)
     {
         Round.RequireOpen(now);
