@@ -6,6 +6,8 @@ import {defense} from './defense.js';
 import {reviewers} from './reviewers.js';
 import {evaluate} from './evaluate.js';
 import {committees} from './committees.js';
+import {dossiers} from './dossiers.js';
+import {grading} from './grading.js';
 import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,roundStatus,scoreWindow,notify,pill,select,state as s} from './ui.js';
 const roles={Admin:'Quản trị viên',Student:'Sinh viên',Lecturer:'Giảng viên'};
 const routes={
@@ -20,6 +22,8 @@ const routes={
  final:['Báo cáo cuối','file-pdf',progress,['Student','Lecturer']],
  defense:['Xác nhận bảo vệ','shield-check',defense,['Lecturer']],
  evaluate:['Phản biện','pencil-square',evaluate,['Lecturer']],
+ dossiers:['Hồ sơ hội đồng','folder2-open',dossiers,['Lecturer']],
+ grading:['Nhập điểm','pencil',grading,['Lecturer']],
  results:['Nhận xét & kết quả','award',progress,['Student']],
  chat:['Trao đổi','chat-dots',chat,['Student','Lecturer']],
  notices:['Thông báo','bell',notices]
