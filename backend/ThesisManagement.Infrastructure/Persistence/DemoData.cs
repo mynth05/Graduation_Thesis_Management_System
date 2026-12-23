@@ -22,9 +22,14 @@ public static class DemoData
         if (await db.DomainUsers.AnyAsync()) return;
         await using var tx = await db.Database.BeginTransactionAsync();
         var admin = new Admin("admin", "Quản trị khoa");
-        var lecturer = admin.CreateLecturer("lecturer", "Nguyễn Minh An", new Department("Khoa học máy tính"));
+        var department = new Department("Khoa học máy tính");
+        var lecturer = admin.CreateLecturer("lecturer", "Nguyễn Minh An", department);
+        // Phản biện và hội đồng cần giảng viên khác người hướng dẫn.
+        var reviewer = admin.CreateLecturer("reviewer", "Trần Thu Hà", department);
+        var chair = admin.CreateLecturer("chair", "Phạm Quốc Bảo", department);
+        var secretary = admin.CreateLecturer("secretary", "Đỗ Hải Yến", department);
         var student = admin.CreateStudent("student", "Lê Khánh Linh", "20260001");
-        var users = new User[] { admin, lecturer, student };
+        var users = new User[] { admin, lecturer, reviewer, chair, secretary, student };
         db.AddRange(users);
         foreach (var user in users.Skip(1)) db.Roster.Add(new RosterEntry(admin.Id, "2026-2027", user.Id));
         await db.SaveChangesAsync();
