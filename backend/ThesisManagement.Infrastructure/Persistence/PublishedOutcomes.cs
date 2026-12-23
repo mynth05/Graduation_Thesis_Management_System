@@ -16,7 +16,7 @@ public sealed class PublishedOutcomes(ThesisDbContext db, IDefenseScoreStrategy 
         var review = thesis.Review?.Evaluation is { IsPublished: true } e
             ? $"Ưu điểm: {e.Strengths}\nHạn chế: {e.Weaknesses}\nCâu hỏi: {e.Questions}"
             : null;
-        var result = await db.Set<Result>().AsNoTracking().Include(r => r.Scores)
+        var result = await db.Set<Result>().AsSplitQuery().AsNoTracking().Include(r => r.Scores)
             .SingleOrDefaultAsync(r => EF.Property<Guid>(r, "ThesisId") == thesisId && r.PublishedAt != null, token);
         var grades = result?.ReadPublished(strategy);
         return review is null && grades is null ? null : new PublishedOutcome(review,

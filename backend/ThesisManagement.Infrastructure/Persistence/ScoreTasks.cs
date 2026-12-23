@@ -17,7 +17,7 @@ public sealed class ScoreTasks(ThesisDbContext db) : IScoreTasks
             .Include(t => t.Committee!).ThenInclude(c => c.Members).ThenInclude(m => m.Lecturer)
             .AsSplitQuery().SingleAsync(t => t.Id == thesisId, token);
         if (thesis.Status != ThesisStatus.Scheduled) return [];
-        var result = await db.Set<Result>().Include(r => r.Scores).ThenInclude(s => s.Examiner)
+        var result = await db.Set<Result>().AsSplitQuery().Include(r => r.Scores).ThenInclude(s => s.Examiner)
             .SingleOrDefaultAsync(r => EF.Property<Guid>(r, "ThesisId") == thesisId, token) ?? thesis.Result;
         return result.MissingScores().Where(s => s.Examiner.Status == AccountStatus.Active)
             .Select(s => new ScoreTask(s.Examiner.Id, s.Type)).ToArray();
