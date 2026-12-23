@@ -752,6 +752,9 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("ScoreEntryReopenedUntil")
+                        .HasColumnType("datetime(6)");
+
                     b.HasKey("Id");
 
                     b.ToTable("Rounds", null, t =>

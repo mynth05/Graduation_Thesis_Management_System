@@ -23,7 +23,6 @@ public sealed class Result : Entity
 
     public void Record(Score score, DateTimeOffset now)
     {
-        _thesis.Round.RequireOpen(now);
         RequireEntryOpen(now);
         score.Examiner.RequireActive();
         Ensure(!IsPublished && now >= _thesis.EligibleAt && _thesis.Status is (ThesisStatus.Eligible or ThesisStatus.UnderReview
@@ -38,7 +37,6 @@ public sealed class Result : Entity
     // UC14 O2: giảng viên sửa điểm của chính mình trước hạn nhập điểm và trước khi công bố. Trả về điểm cũ.
     public decimal Revise(Lecturer examiner, ScoreType type, decimal value, string? comment, DateTimeOffset now)
     {
-        _thesis.Round.RequireOpen(now);
         RequireEntryOpen(now);
         examiner.RequireActive();
         var score = Find(type, examiner.Id) ?? throw new InvalidOperationException("Unknown score.");
@@ -59,16 +57,18 @@ public sealed class Result : Entity
     }
 
     // Tiền điều kiện (3), O3: hết hạn nhập điểm hoặc đã công bố thì khóa.
-    private void RequireEntryOpen(DateTimeOffset now) =>
-        Ensure(!IsPublished && !_thesis.Round.GetMilestone(MilestoneType.ScoreEntry).IsPassed(now),
-            "Score entry closed.");
+    private void RequireEntryOpen(DateTimeOffset now)
+    {
+        Ensure(!IsPublished, "Score entry closed.");
+        _thesis.Round.RequireScoreEntryOpen(now);
+    }
 
     // UC15 bước 4–5: công bố và khóa. Tiền điều kiện: buổi bảo vệ đã kết thúc và đã qua hạn nhập điểm.
     public void Publish(Admin admin, ScoreWeights weights, DateTimeOffset now)
     {
         admin.RequireActive();
         _thesis.Round.RequireNotArchived();
-        Ensure(now >= _thesis.Round.Date(MilestoneType.ScoreEntry) &&
+        Ensure(now >= _thesis.Round.ScoreDeadline &&
             _thesis.Committee is { } panel && now >= panel.End, "Publication too early.");
         Ensure(!IsPublished && _thesis.Status == ThesisStatus.Scheduled &&
             _scores.OfType<SupervisorScore>().Any() &&

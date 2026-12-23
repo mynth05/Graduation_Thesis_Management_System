@@ -22,6 +22,11 @@ public sealed class ResultController(ResultService service) : ControllerBase
     public Task<ResultRowDto[]> Publish(Guid roundId, PublishInput input, CancellationToken token) =>
         service.PublishAsync(roundId, input.CommitteeId, token);
 
+    // P1: mở lại hạn nhập điểm khi còn thiếu điểm và đợt chưa lưu trữ.
+    [HttpPost("reopen")]
+    public Task<ResultRowDto[]> Reopen(Guid roundId, ReopenInput input, CancellationToken token) =>
+        service.ReopenAsync(roundId, input, token);
+
     // P2: hiệu chỉnh sau công bố.
     [HttpPost("{thesisId:guid}/corrections")]
     public Task<ResultRowDto> Correct(Guid roundId, Guid thesisId, CorrectionInput input, CancellationToken token) =>

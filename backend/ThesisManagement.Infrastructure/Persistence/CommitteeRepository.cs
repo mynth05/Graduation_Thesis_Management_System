@@ -109,7 +109,8 @@ public sealed class CommitteeRepository(ThesisDbContext db) : ICommitteeReposito
                 .ToListAsync(token);
             var round = await db.Rounds.SingleOrDefaultAsync(r => r.Id == roundId, token)
                 ?? throw new KeyNotFoundException();
-            var result = await change(new Workspace(this, round, Managed(adminId, round.AcademicYear)));
+            var result = await change(new Workspace(this, round, adminId,
+                Managed(adminId, round.AcademicYear)));
             // Hội đồng, lịch đồ án, quyền xem, thông báo và nhật ký lưu cùng một giao dịch.
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
@@ -122,8 +123,8 @@ public sealed class CommitteeRepository(ThesisDbContext db) : ICommitteeReposito
         }
     }
 
-    private sealed class Workspace(CommitteeRepository repository, ThesisRound round, IQueryable<Guid> managed)
-        : ICommitteeWorkspace
+    private sealed class Workspace(CommitteeRepository repository, ThesisRound round, Guid adminId,
+        IQueryable<Guid> managed) : ICommitteeWorkspace
     {
         private ThesisDbContext Db => repository.Context;
         public ThesisRound Round => round;
@@ -143,11 +144,13 @@ public sealed class CommitteeRepository(ThesisDbContext db) : ICommitteeReposito
                 .Where(t => ids.Contains(t.Id) && t.Round.Id == round.Id && managed.Contains(t.Student.Id))
                 .ToListAsync(token);
 
-        // Chỉ hội đồng của đợt này có đồ án thuộc phạm vi quản trị.
+        // Chỉ người lập hội đồng, hoặc quản trị quản lý toàn bộ sinh viên của hội đồng, được sửa.
         public async Task<Committee?> CommitteeAsync(Guid committeeId, CancellationToken token) =>
             await repository.Committees.SingleOrDefaultAsync(c => c.Id == committeeId && c.Round.Id == round.Id &&
-                Db.Set<Thesis>().Any(t => EF.Property<Guid?>(t, "CommitteeId") == c.Id &&
-                    managed.Contains(t.Student.Id)), token);
+                (Db.Set<CommitteeJournalEntry>().Any(j => j.CommitteeId == c.Id && j.AdminId == adminId &&
+                     j.Action == nameof(CommitteeAction.Created)) ||
+                 !Db.Set<Thesis>().Any(t => EF.Property<Guid?>(t, "CommitteeId") == c.Id &&
+                     !managed.Contains(t.Student.Id))), token);
 
         public async Task<IReadOnlyList<Thesis>> ScheduledAsync(Guid committeeId, CancellationToken token) =>
             await repository.Theses.Where(t => EF.Property<Guid?>(t, "CommitteeId") == committeeId)
