@@ -466,6 +466,13 @@ namespace ThesisManagement.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("IneligibilityReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<DateTime?>("IneligibleAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<Guid>("RoundId")
                         .HasColumnType("char(36)");
 
