@@ -15,6 +15,8 @@ internal sealed class MySqlFactAttribute : FactAttribute
 
 internal sealed class MySqlDatabase : IAsyncDisposable
 {
+    // Khóa migration của MySQL dùng chung cả máy chủ nên các test chạy migration lần lượt.
+    private static readonly SemaphoreSlim MigrationGate = new(1, 1);
     private readonly string _name = $"gtms_test_{Guid.NewGuid():N}";
     private readonly MySqlConnection _server;
     private readonly DbContextOptions<ThesisDbContext> _options;
@@ -44,7 +46,15 @@ internal sealed class MySqlDatabase : IAsyncDisposable
             await database.ExecuteAsync($"CREATE DATABASE `{database._name}` CHARACTER SET utf8mb4");
             database._created = true;
             await using var db = database.CreateContext();
-            await db.Database.MigrateAsync();
+            await MigrationGate.WaitAsync();
+            try
+            {
+                await db.Database.MigrateAsync();
+            }
+            finally
+            {
+                MigrationGate.Release();
+            }
             return database;
         }
         catch
