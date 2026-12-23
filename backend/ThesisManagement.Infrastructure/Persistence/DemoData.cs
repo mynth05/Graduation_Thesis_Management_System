@@ -34,7 +34,9 @@ public static class DemoData
         var mentor = admin.CreateLecturer("mentor", "Lê Hoàng Long", department);
         var student = admin.CreateStudent("student", "Lê Khánh Linh", "20260001");
         var defended = admin.CreateStudent("student2", "Vũ Đức Nam", "20260002");
-        var users = new User[] { admin, lecturer, reviewer, chair, secretary, mentor, student, defended };
+        var graded = admin.CreateStudent("student3", "Hoàng Thu Trang", "20260003");
+        var pending = admin.CreateStudent("student4", "Bùi Gia Huy", "20260004");
+        var users = new User[] { admin, lecturer, reviewer, chair, secretary, mentor, student, defended, graded, pending };
         db.AddRange(users);
         foreach (var user in users.Skip(1)) db.Roster.Add(new RosterEntry(admin.Id, "2026-2027", user.Id));
         await db.SaveChangesAsync();
@@ -54,8 +56,26 @@ public static class DemoData
         // Đợt đã bảo vệ xong, còn 3 ngày nhập điểm.
         await AddDefendedAsync(db, scope.ServiceProvider.GetRequiredService<IPrivateFiles>(), defended, mentor,
             reviewer, chair, secretary, "Đợt đang nhập điểm", now.AddDays(3));
+        // Hai đợt đã hết hạn nhập điểm: một đợt đủ điểm chờ công bố, một đợt thiếu phiếu của thư ký.
+        var files = scope.ServiceProvider.GetRequiredService<IPrivateFiles>();
+        Grade(db, await AddDefendedAsync(db, files, graded, mentor, reviewer, chair, secretary,
+            "Đợt chờ công bố", now.AddDays(-8)), secretary);
+        Grade(db, await AddDefendedAsync(db, files, pending, mentor, reviewer, chair, secretary,
+            "Đợt thiếu điểm", now.AddDays(-9)), null);            
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+    }
+
+    // Nhập điểm ngay sau buổi bảo vệ; secretary là null thì để thiếu phiếu của thư ký.
+    private static void Grade(ThesisDbContext db, Thesis thesis, Lecturer? secretary)
+    {
+        var at = thesis.Committee!.End.AddHours(1);
+        var result = thesis.Result;
+        result.Record(new SupervisorScore(thesis.Supervisor, 9), at);
+        result.Record(new ReviewerScore(thesis.Review!.Reviewer, 8), at);
+        foreach (var member in thesis.Committee.Members.Where(m => m.Role != CommitteeRole.Secretary || secretary is not null))
+            result.Record(new DefenseScoreSheet(member.Lecturer, 8.5m, "Trình bày tốt."), at);
+        db.Add(result);
     }
 
     // Các mốc cách nhau 7 ngày; đồ án đi đủ các bước đến khi bảo vệ xong, chưa có điểm.
