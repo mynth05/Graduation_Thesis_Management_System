@@ -8,8 +8,8 @@ export async function reviewers(){
   const options=lecturers.filter(l=>l.lecturerId!==x.supervisorId);
   const form=Date.parse(due)<=Date.now()?empty('Đã hết hạn phản biện.'):!options.length?empty('Chưa có giảng viên phù hợp.'):
    `<form id="assign-${x.thesisId}" class="item"><label>Giảng viên phản biện<select required name="reviewerId" class="form-select"><option value="">Chọn giảng viên</option>${options.map(l=>`<option value="${l.lecturerId}">${esc(l.fullName)} · ${esc(l.department)}</option>`).join('')}</select></label>${btn('Phân công')}</form>`;
-  return box(x.studentName+' · '+x.studentCode,line('Đề tài',`<b>${esc(x.title)}</b>`)+line('Giảng viên hướng dẫn',esc(x.supervisorName))+
-   line('Đủ điều kiện từ',date(x.eligibleAt))+form);
+  return box(x.studentName+' · '+x.studentCode,line('Đề tài',`<b>${esc(x.title)}</b>`)+line('Giảng viên hướng dẫn',`<span>${esc(x.supervisorName)}</span>`)+
+   line('Đủ điều kiện từ',`<span>${date(x.eligibleAt)}</span>`)+form);
  };
  return {html:`<div class="stack">${box('',line('Hạn phản biện',`<b>${date(due)}</b>`))}${list.map(card).join('')||box('',empty('Không có đồ án chờ phân công phản biện.'))}</div>`,
  mount(){

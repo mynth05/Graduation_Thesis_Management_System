@@ -7,7 +7,7 @@ export async function defense() {
     const card = (x, i) => {
         const file = theses[i].finalReports.find(r => r.version === x.reportVersion);
         return box(x.studentName + ' · ' + x.studentCode,
-            line('Đề tài', `<b>${esc(x.title)}</b>`) + line('Đã nộp', `${date(x.submittedAt)} · Phiên bản ${x.reportVersion}`) +
+            line('Đã nộp', `<span>${date(x.submittedAt)} · Phiên bản ${x.reportVersion}</span>`) +
             (file ? `<button class="btn btn-link px-0 text-break" data-download="theses/${x.thesisId}/submissions/${file.id}/file">${icon('download')} ${esc(file.fileName)}</button>` : '') +
             `<form id="defense-${x.thesisId}" class="item"><label>Lý do nếu từ chối<textarea name="reason" maxlength="1000" class="form-control"></textarea></label>
    <button class="btn btn-primary" value="approve">Đủ điều kiện bảo vệ</button> <button class="btn btn-outline-danger" value="reject">Từ chối</button></form>`);
