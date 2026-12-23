@@ -38,7 +38,7 @@
 | 14 | Đạt | User.GetRole trừu tượng và ba override, PolymorphicRolesMatchJwtPolicies. FinalReport dùng chung hợp đồng đọc Submission trong ProgressService.DownloadAsync. |
 | 15 | Đạt | ProgressService điều phối, ProgressRepository quản lý transaction, IProgressObserver chỉ nhận AfterCommitAsync. JournalFailureRollsBackApprovalAndNotifications kiểm tra rollback ở phân hệ đăng ký. |
 | 16 | Đạt một phần | Contracts.cs có IReviewerRooms, IPublishedOutcomes, IScoreTasks. Đã kiểm tra dữ liệu thật trên MySQL riêng. Cần kiểm tra phòng phản biện qua trình duyệt. |
-| 17 | Chưa đạt | scripts/demo.py phụ thuộc SDK, MySQL và Node. Chưa nghiệm thu một bản thực thi chung trên máy khác. |
+| 17 | Đạt một phần | scripts/package.py xuất ứng dụng Windows x64 kèm runtime và giao diện. Xem chay-ban-demo.md. Cần nghiệm thu trên máy thứ hai. |
 | 18 | Đạt một phần | Demo ba vai trò và hơn 20 ca trong hai project test. Chưa xác nhận phân bổ và dữ liệu liên thông cả nhóm. |
 | 19 | Đạt một phần | BusinessErrorFilter.cs, appsettings.json, nhánh chức năng và lịch sử Git. Chưa xác nhận phân bổ commit của nhóm khi tích hợp. |
 | 20 | Đạt một phần | README.md, frontend.md, smoke.mjs có hướng dẫn và kịch bản. Cần đồng bộ báo cáo cuối và diễn tập hai người. |
@@ -49,11 +49,11 @@
 - Trang 29 cần đối chiếu trạng thái từ chối bảo vệ và đã bảo vệ với nhánh của Thúy trước khi chốt sơ đồ. Trang 62 ghi rõ cửa sổ nhắc, đơn vị dung lượng và tách cấu hình điểm. Xác nhận một hay nhiều tệp mỗi lần nộp UC04.
 - UC08–09 dùng bản có Version cao nhất. ProgressRepository khóa đợt rồi khóa đồ án. SubmissionWaitsForThesisLockAndRechecksDecisionBeforeAddingVersion dùng hai kết nối MySQL mô phỏng giao dịch quyết định. DefenseEligibilityService kiểm tra ReportVersion sau khi lấy khóa đợt. Quyết định trước hạn khóa phiên bản đang xét.
 - UC10–11 cấp quyền đọc hồ sơ cho phản biện khi phân công. Nếu có dữ liệu phân công cũ cần giữ, phải kiểm tra quyền còn thiếu trước khi nâng cấp.
-- UC15 và UC20 cho công bố muộn khi chưa lưu trữ. NotEligible tính 0 trong phân bố và trung bình, đồng thời thống kê riêng. Cần bổ sung vào báo cáo. Chờ chốt quyền mở lại hạn nhập điểm và quyền sửa hội đồng có nhiều người quản lý.
+- UC15 và UC20 cho công bố muộn khi chưa lưu trữ. NotEligible tính 0 trong phân bố và trung bình, đồng thời thống kê riêng. Cần bổ sung vào báo cáo. Người lập hoặc quản trị toàn bộ sinh viên được đổi thành viên hội đồng. Cần thống nhất phạm vi mở lại hạn điểm khi một đợt có nhiều quản trị viên.
 
 ## Kiểm tra liên thông trên nhánh riêng
 
-Hai đầu vào là PR #10 tại 20cfacb và PR #18 tại 99e2f98. Chạy `python -X utf8 scripts/demo.py --verify` tại thư mục gốc. Bản ghép dùng MySQL thử nghiệm riêng. Kiểm tra migration từ cơ sở dữ liệu trống chưa thay thế diễn tập nâng cấp dữ liệu có sẵn.
+Hai đầu vào là develop tại c241b1c và PR #18 tại 0ec7158. Chạy `python -X utf8 scripts/demo.py --verify` tại thư mục gốc. Bản ghép dùng MySQL thử nghiệm riêng. Kiểm tra migration từ cơ sở dữ liệu trống chưa thay thế diễn tập nâng cấp dữ liệu có sẵn.
 
 Các ca mới trong IntegrationFlowTests.cs dùng các dịch vụ và kho dữ liệu thật.
 
@@ -63,3 +63,4 @@ Các ca mới trong IntegrationFlowTests.cs dùng các dịch vụ và kho dữ 
 | StudentApiShowsOnlyOwnPublishedReviewAndCorrectedGrades | UC07 đọc phản biện trước khi có điểm. Điểm ẩn trước công bố, tổng đổi từ 8 thành 8,2 sau hiệu chỉnh. Sinh viên khác nhận 403. API lưu trữ từ chối sinh viên, cho phép quản trị thực hiện một lần. |
 | DualRoleRemindersRespectConfiguredDaysAndDeduplicatePerScoreType | UC06 nhắc riêng điểm phản biện và bảo vệ cho cùng giảng viên. Chạy lại không tạo trùng. Sau khi nhập một loại chỉ nhắc loại còn lại. |
 | DecisionChecksVersionRollsBackAndCommitsOnlyOneConcurrentDecision | UC08 nộp lại rồi UC09 từ chối bản cũ và người ngoài. Khi observer ném lỗi trước lúc lưu, không phát sinh thay đổi hoặc thông báo. Hai quyết định cạnh tranh chỉ ghi một nhật ký. |
+| ReopenedDeadlineAfterRoundEndRemindsOnlyMissingExaminer | Mở lại sau khi đợt kết thúc, chỉ nhắc người thiếu phiếu trước 3 và 1 ngày. Không nhắc trùng hoặc nhắc tại hạn. |

@@ -2,6 +2,10 @@
 
 Hệ thống quản lý đồ án tốt nghiệp và tiến độ hướng dẫn. Backend dùng .NET 10, MySQL, Identity, JWT và SignalR. Giao diện dùng HTML, CSS, JavaScript và Bootstrap 5.
 
+## Bản trình diễn và vấn đáp
+
+Sau khi cài thư viện frontend, chạy `python -X utf8 scripts/package.py` tại thư mục gốc để tạo `.local-demo/GTMS-win-x64.zip`. Xem [hướng dẫn bản Windows](docs/chay-ban-demo.md) và [kịch bản vấn đáp](docs/van-dap-hieu.md).
+
 ## Chạy demo cục bộ trên Windows
 
 Cần .NET SDK theo global.json, Node.js hiện đại có npm, Python 3.11 trở lên, Git for Windows có OpenSSL và các lệnh mysqld, mysql, mysqladmin của MySQL 8 trong PATH. Dùng Edge cho kiểm thử trình duyệt.
