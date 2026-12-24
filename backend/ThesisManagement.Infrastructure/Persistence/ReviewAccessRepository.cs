@@ -33,6 +33,7 @@ public sealed class ReviewAccessRepository(ThesisDbContext db) : IReviewAccessSt
         return await db.Set<Thesis>().AsNoTrackingWithIdentityResolution()
             .Where(t => ids.Contains(t.Id))
             .Include(t => t.Student)
+            .Include(t => t.Round)
             .Include(t => t.Reports)
             .Include(t => t.Review!)
             .AsSplitQuery()

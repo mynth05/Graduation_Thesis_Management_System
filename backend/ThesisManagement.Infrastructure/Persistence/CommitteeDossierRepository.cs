@@ -15,6 +15,7 @@ public sealed class CommitteeDossierRepository(ThesisDbContext db) : ICommitteeD
         return db.Set<Thesis>().AsNoTrackingWithIdentityResolution()
             .Where(t => ids.Contains(t.Id))
             .Include(t => t.Student)
+            .Include(t => t.Round)
             .Include(t => t.Supervisor)
             .Include(t => t.Reports)
             .Include(t => t.Committee)

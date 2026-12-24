@@ -15,7 +15,7 @@ export async function grading(){
    const comment=type==='Defense'?`<label>Nhận xét${saved?' (nhập lại khi sửa điểm)':''}<textarea required name="comment" maxlength="2000" class="form-control"></textarea></label>`:'';
    return status+`<form id="score-${type}-${x.thesisId}">${field('Điểm, thang 0–10','value','number',`min="0" max="10" step="0.1" value="${score.value??''}"`)}${comment}${btn(saved?'Sửa điểm':'Lưu điểm',saved)}</form>`;
   };
-  return box(x.studentName+' · '+x.studentCode,line('Đề tài',`<b>${esc(x.title??'Chưa có')}</b>`)+line('Hạn nhập điểm',`<span>${date(x.deadline)}</span>`)+
+  return box(x.studentName+' · '+x.studentCode,line('Đợt',`<b>${esc(x.round)}</b>`)+line('Đề tài',`<b>${esc(x.title??'Chưa có')}</b>`)+line('Hạn nhập điểm',`<span>${date(x.deadline)}</span>`)+
    (closed?line('Trạng thái',pill(x.published?'Đã công bố kết quả':'Đã hết hạn nhập điểm','warn')):'')+x.scores.map(part).join(''));
  };
  return {html:`<div class="grid align-items-start">${list.map(card).join('')||box('',empty('Bạn chưa có đồ án nào cần nhập điểm.'))}</div>`,

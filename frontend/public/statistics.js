@@ -11,7 +11,9 @@ export async function statistics(){
  const cards=[['Sinh viên',data.students],['Đủ điều kiện tín chỉ',data.eligible],['Có giảng viên hướng dẫn',data.supervised],['Đã nộp báo cáo cuối',data.finalSubmitted],
   ['Không được bảo vệ (0 điểm)',data.refused],['Đã công bố kết quả',data.published],['Điểm trung bình',data.averageScore]].map(x=>metric(...x)).join('');
  const stages=box('Tiến độ',table(['Lần','Đã nộp','Chưa nộp','Nhận xét quá hạn'],data.stages.map((x,i)=>['Lần '+(i+1),x.submitted,x.notSubmitted,x.lateComments])));
- const scores=box('Phân bố điểm',table(['Khoảng điểm','Số đồ án'],data.scores.map(x=>[x.label,x.count])));
+ const top=Math.max(...data.scores.map(x=>x.count));
+ const chart=top?`<div class="chart" aria-hidden="true">${data.scores.map(x=>`<small>${esc(x.label)}</small><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect width="${x.count/top*100}" height="10"/></svg><b>${x.count}</b>`).join('')}</div>`:empty('Chưa có đồ án nào có điểm cuối.');
+ const scores=box('Phân bố điểm',chart+table(['Khoảng điểm','Số đồ án'],data.scores.map(x=>[x.label,x.count])));
  const lecturers=box('Giảng viên hướng dẫn',data.lecturers.length?table(['Giảng viên','Số sinh viên','Hạn mức'],data.lecturers.map(x=>[x.name,x.students,x.capacity])):empty('Chưa có hạn mức hướng dẫn.'));
  const waiting=archived||!data.unsettled.length?'':box('Đồ án chưa có kết quả cuối',data.unsettled.map(x=>`<div class="item"><b>${esc(x.studentName)} · ${esc(x.studentCode)}</b>${
   !x.canClose?'<p>Đã xếp hội đồng, cần công bố kết quả.</p>':!finished?'<p>Đang thực hiện.</p>':
