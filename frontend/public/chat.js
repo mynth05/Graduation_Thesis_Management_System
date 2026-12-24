@@ -19,8 +19,8 @@ export function connect(){
   transport:signalR.HttpTransportType.WebSockets,skipNegotiation:true})
   .configureLogging(signalR.LogLevel.None).withAutomaticReconnect().build();
  hub.on('ChatChanged',id=>{if(id===active&&s.path==='chat')refresh(id).catch(e=>notify(e.message,true))});
- hub.on('NotificationsChanged',()=>{if(s.path==='notices')s.render();else notify('Bạn có thông báo mới.')});
- hub.onreconnected(()=>join().catch(e=>notify(e.message,true)));
+ hub.on('NotificationsChanged',()=>{if(s.path==='notices')s.render();else{s.badge();notify('Bạn có thông báo mới.')}});
+ hub.onreconnected(()=>{s.badge();join().catch(e=>notify(e.message,true))});
  hub.onreconnecting(()=>{if($('#live'))$('#live').textContent='Đang kết nối lại…'});
  hub.onclose(()=>{if($('#live'))$('#live').textContent='Đã ngắt kết nối'});
  s.ready=hub.start().then(()=>true).catch(()=>false);

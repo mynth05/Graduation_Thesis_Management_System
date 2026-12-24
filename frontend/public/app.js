@@ -54,7 +54,7 @@ function logout(){
 async function boot(){
  const saved=JSON.parse(sessionStorage.getItem('access')||'null');
  if(!saved||Date.parse(saved.expires)<=Date.now())return logout();
- Object.assign(s,{logout,token:saved.token,render});
+ Object.assign(s,{logout,token:saved.token,render,badge});
  try{
   s.user=await api('auth/me');s.role=s.user.role;
   expiry=setTimeout(()=>{logout();notify('Phiên đã hết hạn.',true)},Date.parse(saved.expires)-Date.now());
@@ -64,7 +64,7 @@ async function boot(){
   <nav>${Object.entries(routes).filter(([,r])=>!r[3]||r[3].includes(s.role)).map(([key,r])=>`<a href="#${key}">${icon(r[1])}${r[0]}</a>`).join('')}</nav>
   <button class="logout">${icon('box-arrow-left')} Đăng xuất</button></aside>
   <div class="workspace"><header><button class="btn" id="menu" aria-label="Mở menu">${icon('list')}</button><div id="rounds"></div>
-  <div class="user"><a href="#notices" aria-label="Thông báo">${icon('bell')}</a><span class="avatar">${esc(initials)}</span>
+  <div class="user"><a href="#notices" id="bell" aria-label="Thông báo">${icon('bell')}<span class="count" hidden></span></a><span class="avatar">${esc(initials)}</span>
   <div><b>${esc(s.user.fullName)}</b><small>${roles[s.role]}</small></div></div></header><main id="page"></main></div>`;
   $('.logout').onclick=logout;$('#menu').onclick=()=>document.body.classList.add('open');
   $('#shade').onclick=$('nav').onclick=()=>document.body.classList.remove('open');
@@ -72,8 +72,19 @@ async function boot(){
   await render();
  }catch(err){logout();notify(err.message,true)}
 }
+// Số trên chuông là số thông báo chưa đọc, chỉ giảm khi người dùng đánh dấu đã đọc.
+let counting=0;
+async function badge(){
+ const id=++counting,session=s.token;
+ const items=await api('notifications').catch(()=>null);
+ if(!items||id!==counting||s.token!==session||!$('#bell'))return;
+ const unread=items.filter(n=>!n.readAt).length,count=$('#bell .count');
+ count.hidden=!unread;count.textContent=unread>99?'99+':unread;
+ $('#bell').setAttribute('aria-label',unread?`Thông báo, ${unread} chưa đọc`:'Thông báo');
+}
 async function render(){
  if(!s.user)return;
+ badge();
  const id=++revision;
  const path=location.hash.slice(1)||'home';
  const route=Object.hasOwn(routes,path)?routes[path]:null;
@@ -101,7 +112,8 @@ async function render(){
  }
 }
 const noticeList=(items,manage=false)=>items.map(n=>{
- const text=n.body.replace(/\(?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\)?/gi,'').replace(/\s+\.$/,'.');
+ const text=n.body.replace(/\(?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\)?/gi,'').replace(/\s+\.$/,'.')
+  .replace(/\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)/g,at=>date(at));
  const tag=n.readAt?'':pill('Chưa đọc');
  const button=manage&&!n.readAt?`<button class="btn btn-light" data-read="${n.id}">Đánh dấu đã đọc</button>`:'';
  return line(`<div>${tag}<p>${esc(text)}</p><small>${date(n.at)}</small></div>`,button);
@@ -148,4 +160,8 @@ async function dashboard(){
  ${box('Thông báo chưa đọc',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
 }
 window.addEventListener('hashchange',render);
+// Không phải thông báo nào cũng có tín hiệu trực tiếp, nên kiểm tra lại định kỳ và khi quay lại tab.
+const recount=()=>{if(s.user&&!document.hidden)badge()};
+setInterval(recount,30000);
+document.addEventListener('visibilitychange',recount);
 boot();
