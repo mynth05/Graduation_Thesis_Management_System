@@ -5,15 +5,16 @@ const departmentPicker=(list,name,key,current)=>`<label>Bộ môn<select require
 // UC17: quản trị tạo, nhập từ tệp, sửa, khóa, mở khóa tài khoản và cấp lại mật khẩu.
 export async function accounts(){
  const [list,departments]=await Promise.all([api('accounts'),api('catalog/Department')]);
- // Mật khẩu chỉ ghi thẳng vào trang của đúng phiên đã gửi yêu cầu, không lưu trong state.
+ // Mật khẩu chỉ hiện khi trang đã gửi yêu cầu còn mở trong đúng phiên, không lưu trong state.
  const session=s.token;
  async function show(passwords,errors,page,text){
   if(s.token!==session)return;
-  if(page.isConnected)await s.render();
-  if(s.token!==session)return;
-  const slot=$('#once');
-  if(!slot)return notify('Đã xử lý xong nhưng bạn đã rời trang nên mật khẩu không hiện. Hãy cấp lại mật khẩu cho tài khoản.',true);
-  slot.innerHTML=once(passwords)+failed(errors);notify(text,errors.length>0);
+  // render() chỉ trả về true khi chính lần tải này được hiện, không bị lần chuyển trang khác thay thế.
+  if(page.isConnected&&await s.render()){
+   $('#once').innerHTML=once(passwords)+failed(errors);
+   return notify(text,errors.length>0);
+  }
+  if(s.token===session)notify(text+' Trang đã thay đổi nên kết quả không hiện ở đây. Nếu cần mật khẩu, hãy cấp lại cho tài khoản.',true);
  }
  const year=field('Năm học','academicYear','text',`maxlength="32" value="${esc(s.round?.academicYear)}"`);
  const once=passwords=>passwords.length?box('Mật khẩu mới',`<p class="muted">Chỉ hiện một lần. Hãy gửi cho người dùng trước khi rời trang.</p>${passwords.map(x=>line(`<span>${esc(x.name)}<br><small>${esc(x.email)}</small></span>`,`<code>${esc(x.password)}</code>`)).join('')}`):'';

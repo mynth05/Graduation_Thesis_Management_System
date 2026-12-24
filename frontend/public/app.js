@@ -93,6 +93,7 @@ async function render(){
   const view=await route[2]();if(id!==revision)return;
   target.innerHTML=(path==='home'?'':`<h1 class="mb-4">${route[0]}</h1>`)+view.html;
   view.mount?.();window.scrollTo(0,0);
+  return true;
  }catch(err){
   if(id!==revision)return;
   target.innerHTML=box('Không tải được trang',`<p class="mb-3">${esc(err.message)}</p><button class="btn btn-primary" id="retry">Thử lại</button>`);

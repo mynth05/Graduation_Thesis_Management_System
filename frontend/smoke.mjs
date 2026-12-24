@@ -142,6 +142,24 @@ try{
  await fill(2);
  await manager.click('#create button');
  await manager.getByText('Mật khẩu mới').waitFor();
+ // Cùng phiên: rời trang rồi quay lại, phản hồi cũ không được hiện hay ghi đè kết quả mới.
+ let releaseOld;const heldOld=new Promise(done=>releaseOld=done);
+ await manager.route(target,async route=>{
+  if(!route.request().postData()?.includes('thu3@campus.test'))return route.continue();
+  const response=await route.fetch();await heldOld;await route.fulfill({response});
+ });
+ await fill(3);
+ await manager.click('#create button');
+ await go(manager,'catalog');
+ await manager.getByRole('heading',{name:'Danh mục',level:1}).waitFor();
+ await fill(4);
+ await manager.click('#create button');
+ await manager.locator('#once',{hasText:'thu4@campus.test'}).waitFor();
+ releaseOld();
+ await manager.locator('#notice',{hasText:'Trang đã thay đổi nên kết quả không hiện ở đây.'}).waitFor();
+ assert.equal(await manager.locator('#once code').count(),1);
+ assert.match(await manager.locator('#once').innerText(),/thu4@campus\.test/);
+ await manager.unroute(target);
  console.log('Đã kiểm tra mật khẩu tạm theo phiên');
  // UC20: có biểu đồ khi đợt có điểm, có thông báo khi chưa có.
  await go(manager,'statistics');
