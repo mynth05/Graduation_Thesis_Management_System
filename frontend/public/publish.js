@@ -28,7 +28,8 @@ export async function publish(){
   bind('#reopen',async data=>{
    const until=new Date(data.get('until'));
    if(until<=new Date())throw Error('Hạn mới phải ở tương lai.');
-   await api(root+'/reopen','POST',{until:until.toISOString(),reason:data.get('reason')});
+   try{await api(root+'/reopen','POST',{until:until.toISOString(),reason:data.get('reason')})}
+   catch(err){throw err.status===403?Error('Chỉ quản trị viên quản lý toàn bộ sinh viên của đợt mới được mở lại hạn nhập điểm.'):err}
    notify('Đã mở lại hạn và báo cho giảng viên còn thiếu điểm.');await s.render();
   });
   for(const x of list)bind('#fix-'+x.thesisId,async data=>{

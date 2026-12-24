@@ -157,6 +157,19 @@ try{
  assert.deepEqual(bars,[0,0,0,0,100]);
  if(process.env.SHOT)await manager.locator('.box',{has:manager.locator('.chart')}).screenshot({path:process.env.SHOT});
  console.log('Đã kiểm tra biểu đồ phân bố điểm');
+ // UC15: không quản lý toàn đợt thì báo rõ lý do; đủ quyền thì mở lại được.
+ await manager.selectOption('#round',{label:'Đợt thiếu điểm · 2026-2027'});
+ await go(manager,'publish');
+ const reopen=url=>url.pathname.endsWith('/results/reopen');
+ await manager.route(reopen,route=>route.fulfill({status:403,contentType:'application/json',body:'{}'}));
+ await manager.fill('#reopen [name=until]',new Date(Date.now()+3*86400000).toISOString().slice(0,16));
+ await manager.fill('#reopen [name=reason]','Thiếu phiếu của thư ký');
+ await manager.click('#reopen button');
+ await manager.getByText('Chỉ quản trị viên quản lý toàn bộ sinh viên').waitFor();
+ await manager.unroute(reopen);
+ await manager.click('#reopen button');
+ await manager.getByText('Đã mở lại hạn và báo cho giảng viên còn thiếu điểm.').waitFor();
+ console.log('Đã kiểm tra mở lại hạn nhập điểm');
  await student.click('.logout');
  await student.waitForSelector('#signin');
  assert.deepEqual(errors,[]);
