@@ -81,5 +81,9 @@ public sealed class ThesisRoundService(IThesisRoundRepository repository, IRound
     private static RoundDto Describe(ThesisRound round, DateTimeOffset now) =>
         new(round.Id, round.Name, round.AcademicYear, round.StatusAt(now), round.CreditLimit,
             round.Milestones.Select(m => new MilestoneDto(m.Type, m.At)).ToArray(),
-            round.Quotas.Select(q => new QuotaDto(q.Lecturer.Id, q.Capacity, q.Accepted) { LecturerName = q.Lecturer.FullName }).ToArray());
+            round.Quotas.Select(q => new QuotaDto(q.Lecturer.Id, q.Capacity, q.Accepted) { LecturerName = q.Lecturer.FullName }).ToArray())
+        {
+            ScoreEntryReopenedUntil = round.ScoreEntryReopenedUntil,
+            ArchivedAt = round.ArchivedAt
+        };
 }

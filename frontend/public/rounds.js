@@ -1,4 +1,4 @@
-import {$,api,bind,box,btn,empty,esc,field,line,link,milestones,notify,pill,state as s,date} from './ui.js';
+import {$,api,bind,box,btn,empty,esc,field,line,link,milestones,roundStatus,scoreWindow,notify,pill,state as s,date} from './ui.js';
 const local=at=>{const d=new Date(at);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const save=async(path,method,data)=>{await api(path,method,data);notify('Đã lưu thay đổi.');await s.render()};
 export async function rounds(){
@@ -8,7 +8,7 @@ export async function rounds(){
  <p class="muted mb-3">Chọn đủ 12 mốc theo thứ tự tăng dần, giờ địa phương.</p>
  <div class="grid">${milestones.map((m,i)=>field(m,'m'+i,'datetime-local')).join('')}</div>${btn('Tạo đợt')}</form></details>`;
  const editable=r&&r.status!==2;
- const info=r?box(r.name,line(pill(['Bản nháp','Đang mở','Đã kết thúc'][r.status]),link('credits','Quản lý tín chỉ'))+
+ const info=r?scoreWindow(r)+box(r.name,line(pill(roundStatus(r)),link('credits','Quản lý tín chỉ'))+
  (r.status===0?`<form id="open">${btn('Mở đợt')}</form>`:'')):'';
  const schedule=r?box('Lịch đợt',r.milestones.map(m=>editable&&Date.parse(m.at)>Date.now()?
  `<form id="m${m.type}" class="item">${field(milestones[m.type],'at','datetime-local',`value="${local(m.at)}"`)}${btn('Cập nhật mốc',true)}</form>`:

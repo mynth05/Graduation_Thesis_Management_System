@@ -15,6 +15,9 @@ internal sealed class RoundMapping : IEntityTypeConfiguration<ThesisRound>, IEnt
         b.Property(x => x.Name).HasMaxLength(255);
         b.Property(x => x.AcademicYear).HasMaxLength(32);
         b.Property<long>("Revision").IsConcurrencyToken();
+        // Danh sách tính từ Enrollments, không phải quan hệ riêng.
+        b.Ignore(x => x.Theses);
+        b.Ignore(x => x.UnsettledTheses);
         b.OwnsMany(x => x.Milestones, m =>
         {
             m.ToTable("Milestones");

@@ -2,7 +2,17 @@ import {progress} from './progress.js';
 import {chat,connect} from './chat.js';
 import {rounds,credits} from './rounds.js';
 import {register,review} from './registration.js';
-import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,notify,pill,select,state as s} from './ui.js';
+import {defense} from './defense.js';
+import {reviewers} from './reviewers.js';
+import {evaluate} from './evaluate.js';
+import {committees} from './committees.js';
+import {dossiers} from './dossiers.js';
+import {grading} from './grading.js';
+import {publish} from './publish.js';
+import {statistics} from './statistics.js';
+import {catalog} from './catalog.js';
+import {accounts} from './accounts.js';
+import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,roundStatus,scoreWindow,notify,pill,select,state as s} from './ui.js';
 const roles={Admin:'Quản trị viên',Student:'Sinh viên',Lecturer:'Giảng viên'};
 const routes={
  home:['Tổng quan','grid-1x2',dashboard],
@@ -10,8 +20,18 @@ const routes={
  review:['Duyệt đăng ký','inbox',review,['Lecturer']],
  rounds:['Quản lý đợt','calendar3',rounds,['Admin']],
  credits:['Điều kiện tín chỉ','journal-check',credits,['Admin']],
+ reviewers:['Phân công phản biện','person-badge',reviewers,['Admin']],
+ committees:['Hội đồng bảo vệ','people',committees,['Admin']],
+ publish:['Công bố kết quả','megaphone',publish,['Admin']],
+ statistics:['Thống kê & lưu trữ','bar-chart',statistics,['Admin']],
+ accounts:['Tài khoản','person-gear',accounts,['Admin']],
+ catalog:['Danh mục','building',catalog,['Admin']],
  progress:['Tiến độ','clipboard-data',progress,['Student','Lecturer']],
  final:['Báo cáo cuối','file-pdf',progress,['Student','Lecturer']],
+ defense:['Xác nhận bảo vệ','shield-check',defense,['Lecturer']],
+ evaluate:['Phản biện','pencil-square',evaluate,['Lecturer']],
+ dossiers:['Hồ sơ hội đồng','folder2-open',dossiers,['Lecturer']],
+ grading:['Nhập điểm','pencil',grading,['Lecturer']],
  results:['Nhận xét & kết quả','award',progress,['Student']],
  chat:['Trao đổi','chat-dots',chat,['Student','Lecturer']],
  notices:['Thông báo','bell',notices]
@@ -65,7 +85,7 @@ async function render(){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+path));
   const rounds=await api('rounds');if(id!==revision)return;
   s.roundId=rounds.find(x=>x.id===s.roundId)?.id||rounds[0]?.id;
-  $('#rounds').innerHTML=['chat','notices'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):'Chưa có đợt đồ án';
+  $('#rounds').innerHTML=['chat','notices','evaluate','dossiers','grading'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):'Chưa có đợt đồ án';
   if($('#round'))$('#round').onchange=e=>{s.roundId=e.target.value;s.thesisId=null;render()};
   s.base='rounds/'+s.roundId;
   const round=s.roundId?await api(s.base):null;if(id!==revision)return;
@@ -73,6 +93,7 @@ async function render(){
   const view=await route[2]();if(id!==revision)return;
   target.innerHTML=(path==='home'?'':`<h1 class="mb-4">${route[0]}</h1>`)+view.html;
   view.mount?.();window.scrollTo(0,0);
+  return true;
  }catch(err){
   if(id!==revision)return;
   target.innerHTML=box('Không tải được trang',`<p class="mb-3">${esc(err.message)}</p><button class="btn btn-primary" id="retry">Thử lại</button>`);
@@ -97,12 +118,12 @@ async function notices(){
 async function dashboard(){
  const r=s.round;
  const alerts=(await api('notifications')).filter(n=>!n.readAt);
- const upcoming=(r?.milestones||[]).filter(m=>Date.parse(m.at)>Date.now());
+ const upcoming=(r?.archivedAt?[]:r?.milestones||[]).filter(m=>Date.parse(m.at)>Date.now());
  const metric=(path,i,label,value,tone='')=>`<a class="box metric" href="#${path}"><span class="tile ${tone}">${icon(i)}</span><div><small>${label}</small><b>${esc(value)}</b></div></a>`;
  let cards='',action='';
  if(s.role==='Admin'){
   const list=r?await api(s.base+'/eligibility'):[];
-  cards=metric('rounds','calendar3','Trạng thái đợt',r?['Bản nháp','Đang mở','Đã kết thúc'][r.status]:'Chưa tạo')+
+  cards=metric('rounds','calendar3','Trạng thái đợt',r?roundStatus(r):'Chưa tạo')+
    metric('credits','people','Sinh viên',list.length,'good')+metric('credits','exclamation-circle','Thiếu dữ liệu tín chỉ',list.filter(x=>x.needsCreditData).length,'warn');
   action=link('rounds','Quản lý đợt');
  }else if(s.role==='Student'){
@@ -123,7 +144,7 @@ async function dashboard(){
  const timeline=upcoming.slice(0,5).map(m=>{const d=new Date(m.at);return line(`<div class="d-flex align-items-center gap-3"><div class="datebox"><b>${d.getDate()}</b><small>Tháng ${d.getMonth()+1}</small></div><div><b>${milestones[m.type]}</b><br><small>${date(m.at)}</small></div></div>`)}).join('');
  return {html:`<div class="hero"><div><p class="eyebrow">TỔNG QUAN · ${roles[s.role].toUpperCase()}</p><h1>Xin chào, ${esc(s.user.fullName)}!</h1>
  <p class="mb-3">${esc(r?.name||'Chưa có đợt đồ án.')}</p>${action}</div><img src="/campus.svg" alt=""></div>
- <div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
+ ${s.role==='Student'?'':scoreWindow(r)}<div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
  ${box('Thông báo chưa đọc',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
 }
 window.addEventListener('hashchange',render);

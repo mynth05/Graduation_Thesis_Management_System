@@ -10,6 +10,17 @@ export const btn=(text,light=false)=>`<button class="btn btn-${light?'light':'pr
 export const link=(path,text)=>`<a class="btn btn-light" href="#${path}">${text} ${icon('arrow-right')}</a>`;
 export const field=(label,name,type='text',attrs='')=>`<label>${label}<input class="form-control" name="${name}" type="${type}" required ${attrs}></label>`;
 export const select=(id,list,key,label,selected)=>`<select class="form-select" id="${id}" aria-label="${label}">${list.map(x=>`<option value="${esc(x.id)}" ${x.id===selected?'selected':''}>${esc(key(x))}</option>`).join('')}</select>`;
+export function roundStatus(round){
+ if(round.archivedAt)return 'Đã lưu trữ';
+ return ['Bản nháp','Đang mở','Đã kết thúc'][round.status];
+}
+export function scoreWindow(round){
+ if(!round?.scoreEntryReopenedUntil||round.archivedAt)return '';
+ const until=round.scoreEntryReopenedUntil;
+ return Date.parse(until)>Date.now()
+  ?`<div class="alert alert-info" role="status"><b>Đã mở lại hạn nhập điểm</b><br>Giảng viên có thể nhập điểm đến ${date(until)}. Các mốc khác giữ nguyên.</div>`
+  :'';
+}
 export const milestones=['Bắt đầu đăng ký','Kết thúc đăng ký','Nộp tiến độ lần 1','Nhận xét lần 1','Nộp tiến độ lần 2','Nhận xét lần 2','Nộp báo cáo cuối','Phản biện','Bảo vệ','Nhập điểm','Công bố kết quả','Kết thúc đợt'];
 export const state={};
 let timer;
@@ -29,7 +40,7 @@ export async function api(path,method='GET',data,download=false){
  const rows=Array.isArray(result?.errors)?result.errors.map(e=>`Dòng ${e.line} – ${e.message}`).join(' '):null;
  if(res.status>=500)throw Error('Máy chủ gặp lỗi. Vui lòng thử lại sau.');
  if(res.status===400&&result?.errors&&!rows)throw Error('Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường đã nhập.');
- throw Error(rows||({401:'Email hoặc mật khẩu không hợp lệ, hoặc tài khoản đang bị khóa.',403:'Bạn không có quyền truy cập.',413:'Tệp vượt dung lượng cho phép.'})[res.status]||result?.title||'Không thể thực hiện yêu cầu.');
+ throw Object.assign(Error(rows||({401:'Email hoặc mật khẩu không hợp lệ, hoặc tài khoản đang bị khóa.',403:'Bạn không có quyền truy cập.',413:'Tệp vượt dung lượng cho phép.'})[res.status]||result?.title||'Không thể thực hiện yêu cầu.'),{status:res.status});
 }
 export function bind(selector,action){
  const form=$(selector);if(!form)return;

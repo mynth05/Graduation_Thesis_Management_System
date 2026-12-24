@@ -14,8 +14,9 @@ public sealed class ReminderJob(ThesisDbContext db, TimeProvider clock, Reminder
         var now = clock.GetUtcNow();
         var cutoff = planner.Horizon > (DateTimeOffset.MaxValue - now).TotalDays
             ? DateTimeOffset.MaxValue : now.AddDays(planner.Horizon);
-        var ids = await db.Rounds.Where(r => r.OpenedAt <= now &&
-            r.Milestones.Any(m => m.At > now && m.At <= cutoff)).Select(r => r.Id).ToListAsync(token);
+        var ids = await db.Rounds.Where(r => r.OpenedAt <= now && r.ArchivedAt == null &&
+            ((r.ScoreEntryReopenedUntil > now && r.ScoreEntryReopenedUntil <= cutoff) ||
+             r.Milestones.Any(m => m.At > now && m.At <= cutoff))).Select(r => r.Id).ToListAsync(token);
         var total = 0;
         foreach (var id in ids)
         {

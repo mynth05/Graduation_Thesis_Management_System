@@ -26,30 +26,39 @@ if "--stop" in sys.argv:
 for name in ("TEMP", "TMP", "TMPDIR"):
     os.environ[name] = str(scratch)
 tempfile.tempdir = str(scratch)
-required = json.loads((root / "global.json").read_text(encoding="utf-8-sig"))["sdk"]["version"]
-candidates = [Path(r"D:\DevTools\dotnet\dotnet.exe")]
-if os.environ.get("DOTNET_ROOT"):
-    candidates.append(Path(os.environ["DOTNET_ROOT"]) / "dotnet.exe")
-if shutil.which("dotnet"):
-    candidates.append(Path(shutil.which("dotnet")))
-for exe in candidates:
-    if not exe.is_file():
-        continue
-    result = sp.run([exe, "--version"], capture_output=True, text=True)
-    if result.returncode == 0 and result.stdout.strip() == required:
-        os.environ["DOTNET_ROOT"] = str(exe.parent)
-        os.environ["PATH"] = str(exe.parent) + os.pathsep + os.environ["PATH"]
-        print(f"SDK {required} · {exe}", flush=True)
-        break
+portable = "--portable" in sys.argv
+if portable:
+    output = root / "app"
+    executable = output / "ThesisManagement.API.exe"
+    if not executable.is_file() or not (output / "wwwroot/index.html").is_file():
+        sys.exit("Thiếu ứng dụng. Hãy giải nén đầy đủ gói demo.")
+    if "--verify" in sys.argv:
+        sys.exit("Chỉ chạy --verify từ thư mục mã nguồn.")
 else:
-    sys.exit(f"Cần SDK {required} theo global.json. Hãy kiểm tra DOTNET_ROOT.")
-packages = Path(r"D:\DevTools\NuGet\packages")
-if packages.is_dir():
-    os.environ["NUGET_PACKAGES"] = str(packages)
+    required = json.loads((root / "global.json").read_text(encoding="utf-8-sig"))["sdk"]["version"]
+    candidates = [Path(r"D:\DevTools\dotnet\dotnet.exe")]
+    if os.environ.get("DOTNET_ROOT"):
+        candidates.append(Path(os.environ["DOTNET_ROOT"]) / "dotnet.exe")
+    if shutil.which("dotnet"):
+        candidates.append(Path(shutil.which("dotnet")))
+    for exe in candidates:
+        if not exe.is_file():
+            continue
+        result = sp.run([exe, "--version"], capture_output=True, text=True)
+        if result.returncode == 0 and result.stdout.strip() == required:
+            os.environ["DOTNET_ROOT"] = str(exe.parent)
+            os.environ["PATH"] = str(exe.parent) + os.pathsep + os.environ["PATH"]
+            print(f"SDK {required} · {exe}", flush=True)
+            break
+    else:
+        sys.exit(f"Cần SDK {required} theo global.json. Hãy kiểm tra DOTNET_ROOT.")
+    packages = Path(r"D:\DevTools\NuGet\packages")
+    if packages.is_dir():
+        os.environ["NUGET_PACKAGES"] = str(packages)
 
 verify = "--verify" in sys.argv
 test = "--test" in sys.argv or verify
-if not (root / "frontend/node_modules/bootstrap").exists():
+if not portable and not (root / "frontend/node_modules/bootstrap").exists():
     sys.exit("Chạy npm.cmd ci --prefix frontend --ignore-scripts trước khi mở demo.")
 with socket.socket() as probe:
     try:
@@ -59,16 +68,22 @@ with socket.socket() as probe:
 if not test:
     stop.unlink(missing_ok=True)
 openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
-sp.run(["node", "frontend/assets.mjs"], check=True)
+for tool in ("mysqld", "mysql", "mysqladmin", openssl):
+    if not shutil.which(tool):
+        sys.exit(f"Không tìm thấy {tool}. Kiểm tra PATH theo hướng dẫn demo.")
+if not portable:
+    sp.run(["node", "frontend/assets.mjs"], check=True)
 with tempfile.TemporaryDirectory(prefix="gtms-", dir=scratch) as folder:
     work = Path(folder)
-    output = work / "api"
+    if not portable:
+        output = work / "api"
     if verify:
         sp.run([exe, "build", "backend", "-v:q"], check=True)
         design = dict(os.environ, ConnectionStrings__Thesis="Server=127.0.0.1;Database=gtms_design;SslMode=Required")
         sp.run([exe, "ef", "migrations", "has-pending-model-changes", "--no-build",
                 "--project", "ThesisManagement.Infrastructure"], cwd=root / "backend", env=design, check=True)
-    sp.run([exe, "build", "backend/ThesisManagement.API", "-o", output, "-v:q"], check=True)
+    if not portable:
+        sp.run([exe, "build", "backend/ThesisManagement.API", "-o", output, "-v:q"], check=True)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -120,8 +135,10 @@ with tempfile.TemporaryDirectory(prefix="gtms-", dir=scratch) as folder:
                        Authentication__AllowedEmailDomains__0="campus.test", Rounds__DefaultCapacity="5",
                        Jwt__SigningKey=base64.b64encode(secrets.token_bytes(32)).decode(),
                        GTMS_DEMO_PASSWORD=password, Logging__LogLevel__Default="Warning")
-            server = sp.Popen([exe, output / "ThesisManagement.API.dll", "--demo-local"],
-                              cwd=root / "backend/ThesisManagement.API", env=app)
+            command = [executable] if portable else [exe, output / "ThesisManagement.API.dll"]
+            app["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = str(work / "runtime")
+            server = sp.Popen([*command, "--demo-local"],
+                              cwd=output if portable else root / "backend/ThesisManagement.API", env=app)
             context = ssl.create_default_context(cafile=str(cert))
             for _ in range(60):
                 if server.poll() is not None:
