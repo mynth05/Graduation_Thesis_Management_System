@@ -11,6 +11,11 @@ namespace ThesisManagement.API.Controllers;
 [Route("api/rounds/{roundId:guid}/committees")]
 public sealed class CommitteeController(CommitteeService service) : ControllerBase
 {
+    // N5: các hội đồng đã lập mà quản trị được sửa.
+    [HttpGet]
+    public Task<ScheduledCommitteeDto[]> List(Guid roundId, CancellationToken token) =>
+        service.ListAsync(roundId, token);
+        
     // N4: đồ án đã có đánh giá phản biện công bố, chưa xếp hội đồng.
     [HttpGet("ready")]
     public Task<ReadyThesisDto[]> Ready(Guid roundId, CancellationToken token) =>

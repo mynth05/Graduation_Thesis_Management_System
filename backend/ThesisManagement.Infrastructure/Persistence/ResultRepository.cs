@@ -94,6 +94,15 @@ public sealed class ResultRepository(ThesisDbContext db) : IResultRepository, IR
             (committeeId == null || EF.Property<Guid?>(t, "CommitteeId") == committeeId));
     }
 
+    public async Task<bool> ManagesRoundAsync(Guid roundId, Guid adminId, CancellationToken token)
+    {
+        var year = await db.Rounds.Where(r => r.Id == roundId).Select(r => r.AcademicYear)
+            .SingleOrDefaultAsync(token) ?? throw new KeyNotFoundException();
+        var managed = db.Roster.Where(r => r.AdminId == adminId && r.AcademicYear == year).Select(r => r.UserId);
+        return !await db.Set<Thesis>().AnyAsync(
+            t => t.Round.Id == roundId && !managed.Contains(t.Student.Id), token);
+    }
+
     public async Task<IReadOnlyList<ResultItem>> RoundAsync(Guid roundId, Guid adminId, Guid? committeeId,
         CancellationToken token) =>
         await WithResultsAsync(await RoundQueryAsync(roundId, adminId, committeeId, token), token);

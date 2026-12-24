@@ -254,9 +254,11 @@ public sealed class CommitteeServiceTests
         public Task<IReadOnlyList<Thesis>> UnderReviewAsync(Guid roundId, Guid adminId, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<Thesis>>(theses.Where(t => t.Status == ThesisStatus.UnderReview).ToList());
 
+        public Task<IReadOnlyList<Thesis>> ScheduledAsync(Guid roundId, Guid adminId, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<Thesis>>(theses.Where(t => t.Committee is not null).ToList());
+
         public Task<T> ChangeAsync<T>(Guid roundId, Guid adminId, Func<ICommitteeWorkspace, Task<T>> change,
             CancellationToken token) => change(this);
-
         public Task<IReadOnlyList<Lecturer>> LecturersAsync(Guid[] ids, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<Lecturer>>(lecturers.Where(l => ids.Contains(l.Id)).ToList());
 

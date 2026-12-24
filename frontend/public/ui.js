@@ -40,7 +40,7 @@ export async function api(path,method='GET',data,download=false){
  const rows=Array.isArray(result?.errors)?result.errors.map(e=>`Dòng ${e.line} – ${e.message}`).join(' '):null;
  if(res.status>=500)throw Error('Máy chủ gặp lỗi. Vui lòng thử lại sau.');
  if(res.status===400&&result?.errors&&!rows)throw Error('Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường đã nhập.');
- throw Error(rows||({401:'Email hoặc mật khẩu không hợp lệ, hoặc tài khoản đang bị khóa.',403:'Bạn không có quyền truy cập.',413:'Tệp vượt dung lượng cho phép.'})[res.status]||result?.title||'Không thể thực hiện yêu cầu.');
+ throw Object.assign(Error(rows||({401:'Email hoặc mật khẩu không hợp lệ, hoặc tài khoản đang bị khóa.',403:'Bạn không có quyền truy cập.',413:'Tệp vượt dung lượng cho phép.'})[res.status]||result?.title||'Không thể thực hiện yêu cầu.'),{status:res.status});
 }
 export function bind(selector,action){
  const form=$(selector);if(!form)return;

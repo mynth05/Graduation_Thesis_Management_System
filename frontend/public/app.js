@@ -2,6 +2,16 @@ import {progress} from './progress.js';
 import {chat,connect} from './chat.js';
 import {rounds,credits} from './rounds.js';
 import {register,review} from './registration.js';
+import {defense} from './defense.js';
+import {reviewers} from './reviewers.js';
+import {evaluate} from './evaluate.js';
+import {committees} from './committees.js';
+import {dossiers} from './dossiers.js';
+import {grading} from './grading.js';
+import {publish} from './publish.js';
+import {statistics} from './statistics.js';
+import {catalog} from './catalog.js';
+import {accounts} from './accounts.js';
 import {$,api,bind,box,date,empty,esc,icon,line,link,milestones,roundStatus,scoreWindow,notify,pill,select,state as s} from './ui.js';
 const roles={Admin:'Quản trị viên',Student:'Sinh viên',Lecturer:'Giảng viên'};
 const routes={
@@ -10,8 +20,18 @@ const routes={
  review:['Duyệt đăng ký','inbox',review,['Lecturer']],
  rounds:['Quản lý đợt','calendar3',rounds,['Admin']],
  credits:['Điều kiện tín chỉ','journal-check',credits,['Admin']],
+ reviewers:['Phân công phản biện','person-badge',reviewers,['Admin']],
+ committees:['Hội đồng bảo vệ','people',committees,['Admin']],
+ publish:['Công bố kết quả','megaphone',publish,['Admin']],
+ statistics:['Thống kê & lưu trữ','bar-chart',statistics,['Admin']],
+ accounts:['Tài khoản','person-gear',accounts,['Admin']],
+ catalog:['Danh mục','building',catalog,['Admin']],
  progress:['Tiến độ','clipboard-data',progress,['Student','Lecturer']],
  final:['Báo cáo cuối','file-pdf',progress,['Student','Lecturer']],
+ defense:['Xác nhận bảo vệ','shield-check',defense,['Lecturer']],
+ evaluate:['Phản biện','pencil-square',evaluate,['Lecturer']],
+ dossiers:['Hồ sơ hội đồng','folder2-open',dossiers,['Lecturer']],
+ grading:['Nhập điểm','pencil',grading,['Lecturer']],
  results:['Nhận xét & kết quả','award',progress,['Student']],
  chat:['Trao đổi','chat-dots',chat,['Student','Lecturer']],
  notices:['Thông báo','bell',notices]
@@ -65,7 +85,7 @@ async function render(){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+path));
   const rounds=await api('rounds');if(id!==revision)return;
   s.roundId=rounds.find(x=>x.id===s.roundId)?.id||rounds[0]?.id;
-  $('#rounds').innerHTML=['chat','notices'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):'Chưa có đợt đồ án';
+  $('#rounds').innerHTML=['chat','notices','evaluate','dossiers','grading'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):'Chưa có đợt đồ án';
   if($('#round'))$('#round').onchange=e=>{s.roundId=e.target.value;s.thesisId=null;render()};
   s.base='rounds/'+s.roundId;
   const round=s.roundId?await api(s.base):null;if(id!==revision)return;
@@ -73,6 +93,7 @@ async function render(){
   const view=await route[2]();if(id!==revision)return;
   target.innerHTML=(path==='home'?'':`<h1 class="mb-4">${route[0]}</h1>`)+view.html;
   view.mount?.();window.scrollTo(0,0);
+  return true;
  }catch(err){
   if(id!==revision)return;
   target.innerHTML=box('Không tải được trang',`<p class="mb-3">${esc(err.message)}</p><button class="btn btn-primary" id="retry">Thử lại</button>`);

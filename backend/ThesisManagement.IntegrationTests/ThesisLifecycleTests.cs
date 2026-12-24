@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ThesisManagement.Application.Committees;
+using ThesisManagement.Application.Grading;
 using ThesisManagement.Application.Progress;
 using ThesisManagement.Application.Results;
 using ThesisManagement.Application.Rounds;
@@ -301,8 +302,22 @@ public sealed partial class ThesisLifecycleTests
                 ]), default);
         }
 
+        // Danh sách chỉ gồm hội đồng mà quản trị được sửa.
+        async Task<ScheduledCommitteeDto[]> List(Admin admin)
+        {
+            await using var db = database.CreateContext();
+            var repository = new CommitteeRepository(db);
+            return await new CommitteeService(repository, new Actor(admin), _clock,
+                new CommitteePublisher([new CommitteeAudit(repository)])).ListAsync(first.Round.Id, default);
+        }
+
+        Assert.Empty(await List(partial));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => Change(partial));
         await Change(full);
+        var listed = Assert.Single(await List(full));
+        Assert.Equal(2, listed.Students.Count);
+        Assert.Equal(_secretary.Id, listed.Members[0].LecturerId);
+        
         // Sửa không làm quản trị khác thành người lập; người lập vẫn sửa được khi không còn quản lý hết sinh viên.
         await using (var db = database.CreateContext())
             await db.Roster.Where(r => r.AdminId == _admin.Id && r.UserId == second.Student.Id).ExecuteDeleteAsync();
@@ -344,6 +359,69 @@ public sealed partial class ThesisLifecycleTests
             .SingleAsync(c => c.Action == RoundAction.ScoreEntryReopened)).Detail);
     }
 
+    // UC15: hạn nhập điểm dùng chung cả đợt, quản trị chỉ quản lý một phần sinh viên không được mở lại.
+    [MySqlFact]
+    public async Task OnlyFullRoundManagerReopensScoreEntry()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var first = Reviewed("01");
+        var second = Reviewed("02", first.Round);
+        await SaveAsync(database, first, second);
+        var partial = new Admin("partial", "Partial");
+        await using (var db = database.CreateContext())
+        {
+            db.Add(partial);
+            db.Roster.Add(new RosterEntry(partial.Id, "2026", first.Student.Id));
+            await db.SaveChangesAsync();
+        }
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, first, second);
+        _clock.Now = Day(12);
+
+        async Task Reopen(Admin admin)
+        {
+            await using var db = database.CreateContext();
+            var repository = new ResultRepository(db);
+            await new ResultService(repository, new Actor(admin), _clock, new ScoreWeights(0.2m, 0.3m, 0.5m),
+                    new AverageOfThreeSheets(), repository)
+                .ReopenAsync(first.Round.Id, new ReopenInput(Day(13), "Thiếu điểm"), default);
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Reopen(partial));
+        await using (var db = database.CreateContext())
+            Assert.Null((await db.Rounds.SingleAsync()).ScoreEntryReopenedUntil);
+
+        await Reopen(_admin);
+        await using var check = database.CreateContext();
+        Assert.Equal(Day(13), (await check.Rounds.SingleAsync()).ScoreEntryReopenedUntil);
+    }
+
+    // UC14: người đăng nhập là đối tượng khác với giảng viên EF nạp cùng đồ án, vẫn nhập và sửa được điểm.
+    [MySqlFact]
+    public async Task SignedInExaminerRecordsAndRevisesScore()
+    {
+        await using var database = await MySqlDatabase.CreateAsync();
+        var thesis = Reviewed("01");
+        await SaveAsync(database, thesis);
+        _clock.Now = Day(6.5);
+        await ScheduleAsync(database, thesis);
+        _clock.Now = Day(8);
+
+        async Task<ScoreDto> Save(Lecturer lecturer, ScoreType type, decimal value)
+        {
+            await using var db = database.CreateContext();
+            var repository = new GradingRepository(db);
+            return await new GradingService(repository, new Actor(lecturer), _clock, new AverageOfThreeSheets(),
+                repository).SaveAsync(thesis.Id, type, new ScoreInput(value, "Tốt"), default);
+        }
+
+        await Save(_supervisor, ScoreType.Supervisor, 8);
+        await Save(_reviewer, ScoreType.Reviewer, 7);
+        await Save(_chair, ScoreType.Defense, 8.5m);
+        Assert.Equal(9m, (await Save(_chair, ScoreType.Defense, 9)).Value);
+        await using var check = database.CreateContext();
+        Assert.Equal(3, await check.Set<Score>().CountAsync());
+    }
     // UC20: sinh viên không nộp báo cáo cuối không làm kẹt đợt.
     [MySqlFact]
     public async Task UnfinishedThesisIsClosedThenRoundIsArchived()

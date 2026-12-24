@@ -14,9 +14,11 @@ public sealed class WeightOptions
 }
 
 public sealed record PendingScoreDto(ScoreType Type, Guid ExaminerId, string ExaminerName);
+public sealed record RecordedScoreDto(ScoreType Type, Guid ExaminerId, string ExaminerName, decimal Value);
 public sealed record ResultRowDto(Guid ThesisId, string StudentCode, string StudentName, Guid? CommitteeId,
     decimal? Supervisor, decimal? Reviewer, decimal? Defense, decimal? Total,
-    bool Published, DateTimeOffset? PublishedAt, IReadOnlyList<PendingScoreDto> Missing);
+    bool Published, DateTimeOffset? PublishedAt, IReadOnlyList<PendingScoreDto> Missing,
+    IReadOnlyList<RecordedScoreDto> Scores);
 public sealed record PublishInput(Guid? CommitteeId);
 public sealed record CorrectionInput(ScoreType Type, Guid ExaminerId, decimal Value, string Reason);
 public sealed record ReopenInput(DateTimeOffset Until, string Reason);
@@ -49,6 +51,9 @@ public interface IResultRepository
 
     // Đồ án đã công bố kết quả của sinh viên.
     Task<IReadOnlyList<ResultItem>> PublishedForStudentAsync(Guid studentId, CancellationToken token);
+
+    // Hạn nhập điểm dùng chung cả đợt nên phải quản lý sinh viên của mọi đồ án trong đợt.
+    Task<bool> ManagesRoundAsync(Guid roundId, Guid adminId, CancellationToken token);
 }
 
 // UC15: quản trị tổng hợp, công bố và hiệu chỉnh kết quả; sinh viên xem điểm đã công bố.
@@ -85,12 +90,14 @@ public sealed class ResultService(IResultRepository repository, ICurrentUser cur
     }
 
     // P1: còn thiếu điểm khi đã hết hạn thì mở lại hạn nhập điểm, kèm lý do, nhật ký và báo người còn thiếu.
-    public Task<ResultRowDto[]> ReopenAsync(Guid roundId, ReopenInput input, CancellationToken token)
+    public async Task<ResultRowDto[]> ReopenAsync(Guid roundId, ReopenInput input, CancellationToken token)
     {
         var admin = Admin();
         if (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 1000)
             throw new ArgumentException("Reason required, at most 1000 characters.");
-        return repository.ChangeAsync(roundId, admin.Id, null, items =>
+        if (!await repository.ManagesRoundAsync(roundId, admin.Id, token))
+            throw new UnauthorizedAccessException();
+        return await repository.ChangeAsync(roundId, admin.Id, null, items =>
         {
             var now = clock.GetUtcNow();
             var pending = items.Where(i => !i.Result.IsPublished).SelectMany(i => i.Result.MissingScores()).ToArray();
@@ -146,6 +153,8 @@ public sealed class ResultService(IResultRepository repository, ICurrentUser cur
         return new ResultRowDto(thesis.Id, thesis.Student.StudentCode, thesis.Student.FullName, thesis.Committee?.Id,
             grades?.Supervisor ?? First(ScoreType.Supervisor), grades?.Reviewer ?? First(ScoreType.Reviewer),
             grades?.Defense ?? result.CommitteeScore(strategy), grades?.Total, result.IsPublished, result.PublishedAt,
-            missing.Select(m => new PendingScoreDto(m.Type, m.Examiner.Id, m.Examiner.FullName)).ToArray());
+            missing.Select(m => new PendingScoreDto(m.Type, m.Examiner.Id, m.Examiner.FullName)).ToArray(),
+            result.Scores.OrderBy(s => s.Type).ThenBy(s => s.Examiner.FullName)
+                .Select(s => new RecordedScoreDto(s.Type, s.Examiner.Id, s.Examiner.FullName, s.Value)).ToArray());
     }
 }

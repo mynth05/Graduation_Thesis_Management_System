@@ -6,10 +6,12 @@ namespace ThesisManagement.Application.Statistics;
 public sealed record StageStatistics(MilestoneType Stage, int Submitted, int NotSubmitted, int LateComments);
 public sealed record LecturerStatistics(string Name, int Students, int Capacity);
 public sealed record ScoreBand(string Label, int Count);
+// Đồ án còn chặn lưu trữ (U2). CanClose: dừng trước khi xếp hội đồng, quản trị kết thúc được.
+public sealed record UnsettledThesisDto(Guid ThesisId, string StudentCode, string StudentName, bool CanClose);
 public sealed record RoundStatisticsDto(Guid RoundId, string Name, string AcademicYear, DateTimeOffset? ArchivedAt,
     int Students, int Eligible, int Supervised, IReadOnlyList<StageStatistics> Stages, int FinalSubmitted,
     int Refused, int Published, IReadOnlyList<LecturerStatistics> Lecturers, IReadOnlyList<ScoreBand> Scores,
-    decimal AverageScore);
+    decimal AverageScore, IReadOnlyList<UnsettledThesisDto> Unsettled);
 
 // Đợt kèm hồ sơ và kết quả theo mã đồ án.
 public sealed record RoundData(ThesisRound Round, IReadOnlyDictionary<Guid, Result> Results);
@@ -41,7 +43,9 @@ public static class RoundStatistics
                 theses.Count(t => t.Supervisor.Id == q.Lecturer.Id), q.Capacity)).ToArray(),
             Bands.Select((band, i) => new ScoreBand(band.Label, scores.Count(s => s >= band.From &&
                 (i == Bands.Length - 1 || s < Bands[i + 1].From)))).ToArray(),
-            scores.Length == 0 ? 0 : Math.Round(scores.Average(), 2, MidpointRounding.AwayFromZero));
+            scores.Length == 0 ? 0 : Math.Round(scores.Average(), 2, MidpointRounding.AwayFromZero),
+            round.UnsettledTheses.OrderBy(t => t.Student.StudentCode).Select(t => new UnsettledThesisDto(t.Id,
+                t.Student.StudentCode, t.Student.FullName, t.Status != ThesisStatus.Scheduled)).ToArray());
     }
 
     // Đồ án bị từ chối bảo vệ tính 0 điểm; đồ án chưa công bố thì chưa có điểm.
