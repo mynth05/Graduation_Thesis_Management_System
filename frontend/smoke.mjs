@@ -32,8 +32,10 @@ try{
  assert.deepEqual(states,['Đã kết thúc',true,'Đã lưu trữ','','']);
  const go=async(page,name)=>{
   if(await page.locator('#menu').isVisible())await page.click('#menu');
+  // Đánh dấu tiêu đề cũ để không nhầm trang đang rời với trang mới.
+  await page.evaluate(to=>{if(location.hash!==to)document.querySelector('#page h1')?.setAttribute('data-old','')},'#'+name);
   await page.click('nav [href="#'+name+'"]');
-  await page.waitForSelector('#page h1');
+  await page.waitForSelector('#page h1:not([data-old])');
  };
  const textFile={name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('Kiểm thử tiến độ')};
  await go(admin,'credits');
@@ -180,14 +182,73 @@ try{
  await go(manager,'publish');
  const reopen=url=>url.pathname.endsWith('/results/reopen');
  await manager.route(reopen,route=>route.fulfill({status:403,contentType:'application/json',body:'{}'}));
- await manager.fill('#reopen [name=until]',new Date(Date.now()+3*86400000).toISOString().slice(0,16));
+ await manager.fill('#reopen [name=until]',await manager.evaluate(async()=>(await import('/ui.js')).dateText(Date.now()+3*86400000)));
  await manager.fill('#reopen [name=reason]','Thiếu phiếu của thư ký');
- await manager.click('#reopen button');
+ await manager.click('#reopen .btn-primary');
  await manager.getByText('Chỉ quản trị viên quản lý toàn bộ sinh viên').waitFor();
  await manager.unroute(reopen);
- await manager.click('#reopen button');
+ await manager.click('#reopen .btn-primary');
  await manager.getByText('Đã mở lại hạn và báo cho giảng viên còn thiếu điểm.').waitFor();
  console.log('Đã kiểm tra mở lại hạn nhập điểm');
+ // UC02: ngày hiện và gửi đúng kiểu ngày/tháng/năm, lỗi ô nhập báo bằng tiếng Việt.
+ await go(manager,'rounds');
+ await manager.click('summary');
+ const first=manager.locator('#create [name=m0]');
+ const problem=()=>first.evaluate(el=>{el.checkValidity();return el.validationMessage});
+ assert.equal(await problem(),'Vui lòng điền vào ô này.');
+ await first.fill('02/10/2027');
+ assert.match(await problem(),/^Nhập ngày\/tháng\/năm/);
+ await manager.fill('#create [name=name]','Đợt thử ngày');
+ await manager.fill('#create [name=academicYear]','2026-2027');
+ for(let i=0;i<12;i++)await manager.fill(`#create [name=m${i}]`,`${13+i}/02/2027 08:00`);
+ let sent=null;
+ const roundsApi=url=>url.pathname==='/api/rounds';
+ await manager.route(roundsApi,route=>{
+  if(route.request().method()!=='POST')return route.continue();
+  sent=route.request().postDataJSON();
+  return route.fulfill({status:200,contentType:'application/json',body:'{"id":"thu"}'});
+ });
+ await first.fill('31/02/2027 08:00');
+ await manager.click('#create .btn-primary');
+ await manager.getByText('Ngày giờ 31/02/2027 08:00 không có thật.').waitFor();
+ assert.equal(sent,null);
+ // Nút lịch mở đúng ngày đang gõ, chọn xong thì ô chữ nhận kiểu Việt Nam.
+ await first.fill('09/02/2027 07:30');
+ await manager.evaluate(()=>{HTMLInputElement.prototype.showPicker=function(){window.opened=this.value;this.value='2027-02-10T08:00';this.dispatchEvent(new Event('input',{bubbles:true}))}});
+ await manager.locator('#create [data-pick]').first().click();
+ assert.equal(await manager.evaluate(()=>window.opened),'2027-02-09T07:30');
+ assert.equal(await first.inputValue(),'10/02/2027 08:00');
+ await manager.click('#create .btn-primary');
+ await manager.getByText('Đã tạo đợt nháp.').waitFor();
+ assert.equal(sent.milestones[0].at,new Date(2027,1,10,8).toISOString());
+ assert.equal(sent.milestones[11].at,new Date(2027,1,24,8).toISOString());
+ await manager.unroute(roundsApi);
+ // UC13: ô giờ bảo vệ cũng đúng kiểu và vẫn chặn ngoài khung giờ. Demo không có đồ án chờ xếp nên giả lập.
+ const ready=url=>url.pathname.endsWith('/committees/ready');
+ const planning=url=>/\/api\/rounds\/[^/]+\/committees$/.test(url.pathname);
+ let plan=null;
+ await manager.route(ready,route=>route.fulfill({status:200,contentType:'application/json',body:'[{"thesisId":"t1","studentName":"A","studentCode":"1","supervisorName":"B","reviewerName":"C"}]'}));
+ await manager.route(planning,route=>{
+  if(route.request().method()!=='POST')return route.continue();
+  plan=route.request().postDataJSON();
+  return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...plan,id:'thu'})});
+ });
+ await manager.selectOption('#round',{label:'Đồ án tốt nghiệp · Học kỳ I · 2026-2027'});
+ await go(manager,'committees');
+ const start=manager.locator('#committee [name=start]'),earliest=await start.inputValue();
+ assert.match(earliest,/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+ await manager.check('#committee [name=thesis]');
+ for(let i=0;i<3;i++)await manager.selectOption(`#committee [name=role${i}]`,{index:i+1});
+ await start.fill('01/01/2020 08:00');
+ await manager.click('#committee .btn-primary');
+ await manager.getByText('Buổi bảo vệ phải nằm trong khoảng').waitFor();
+ assert.equal(plan,null);
+ await start.fill(earliest);
+ await manager.click('#committee .btn-primary');
+ await manager.getByText('Đã lập hội đồng cho 1 đồ án').waitFor();
+ assert.equal(await manager.evaluate(async at=>(await import('/ui.js')).dateText(at),plan.start),earliest);
+ await manager.unroute(ready);await manager.unroute(planning);
+ console.log('Đã kiểm tra ngày giờ kiểu Việt Nam');
  await student.click('.logout');
  await student.waitForSelector('#signin');
  assert.deepEqual(errors,[]);
