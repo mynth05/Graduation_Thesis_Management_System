@@ -45,11 +45,16 @@ try{
  await go(admin,'rounds');
  await admin.waitForSelector('#q0');
  assert(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const unread=async page=>Number(await page.locator('#bell .count').textContent())||0;
+ const before=await unread(lecturer);
  await go(student,'register');
  await student.selectOption('[name=lecturerId]',{index:1});
  await student.fill('[name=message]','Hướng dẫn đồ án');
  await student.click('#register button');
  await student.getByText('Chờ duyệt',{exact:true}).waitFor();
+ // Chuông của giảng viên tăng khi quay lại tab, không cần tải lại trang.
+ await lecturer.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ await lecturer.waitForFunction(n=>Number(document.querySelector('#bell .count').textContent)>n,before);
  await go(lecturer,'review');
  await lecturer.click('[value=approve]');
  await lecturer.getByText('Không có đăng ký chờ duyệt.').waitFor();
@@ -99,9 +104,21 @@ try{
  assert.ok(await student.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await student.setViewportSize({width:1360,height:900});
  await go(student,'notices');
+ const left=await student.locator('[data-read]').count();
+ await student.locator('#bell .count',{hasText:new RegExp(`^${left}$`)}).waitFor();
  const firstNotice=await student.locator('[data-read]').first().getAttribute('data-read');
  await student.locator('[data-read]').first().click();
  await student.locator('[data-read="'+firstNotice+'"]').waitFor({state:'detached'});
+ if(left>1)await student.locator('#bell .count',{hasText:new RegExp(`^${left-1}$`)}).waitFor();
+ await student.waitForSelector('#page h1');
+ while(await student.locator('[data-read]').count()){
+  const id=await student.locator('[data-read]').first().getAttribute('data-read');
+  await student.locator('[data-read]').first().click();
+  await student.locator('[data-read="'+id+'"]').waitFor({state:'detached'});
+  await student.waitForSelector('#page h1');
+ }
+ await student.locator('#bell .count').waitFor({state:'hidden'});
+ console.log('Đã kiểm tra số thông báo chưa đọc trên chuông');
  // UC11, UC12, UC14, UC22: danh sách gồm mọi đợt, mỗi hồ sơ ghi rõ tên đợt.
  const mentor=await login('mentor'),reviewer=await login('reviewer');
  await go(mentor,'grading');
@@ -112,6 +129,9 @@ try{
   assert.equal(await reviewer.locator('#rounds').innerText(),'Tất cả các đợt');
   await reviewer.locator('#page').getByText('Đợt chờ công bố').first().waitFor({state:'attached'});
  }
+ await go(reviewer,'notices');
+ const reminder=await reviewer.locator('#page').getByText('Nhắc trước').first().innerText();
+ assert.match(reminder,/hạn \d{2}:\d{2} \d{1,2}\/\d{1,2}\/\d{2}/);
  console.log('Đã kiểm tra tên đợt trên trang chấm điểm, phản biện, hội đồng');
  // UC17: phản hồi về sau khi đăng xuất không được để lộ mật khẩu cho phiên sau.
  const manager=await login('admin');
