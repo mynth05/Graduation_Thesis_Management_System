@@ -38,9 +38,10 @@ export async function progress(){
     let actions='';
     if(!c?.published){
      if(student)actions=Date.now()<Date.parse(stage.due)?form(n,stage.versions.length):pill('Đã khóa nộp','warn');
+     // Chưa có bài và còn hạn nộp thì chỉ lưu nháp, tránh khóa bài của sinh viên.
      else actions=Date.now()<Date.parse(stage.commentDue)?`<form id="comment${n}" class="item">
       <label>Nhận xét lần ${n}<textarea name="content" required class="form-control">${esc(c?.content)}</textarea></label>
-      <button class="btn btn-light" value="draft">Lưu nháp</button> <button class="btn btn-primary" value="publish">Công bố</button></form>`:pill('Đã hết hạn nhận xét','warn');
+      <button class="btn btn-light" value="draft">Lưu nháp</button> ${stage.versions.length||Date.parse(stage.due)<=Date.now()?'<button class="btn btn-primary" value="publish">Công bố</button>':'<p class="muted mt-2">Sinh viên chưa nộp. Công bố được sau hạn nộp hoặc khi có bài.</p>'}</form>`:pill('Đã hết hạn nhận xét','warn');
     }
     return box('Tiến độ lần '+n,line('Hạn nộp',date(stage.due))+line('Hạn nhận xét',date(stage.commentDue))+
       versions(stage.versions)+(c?show(c):'')+actions);

@@ -21,7 +21,8 @@ public sealed class ProgressRepository(ThesisDbContext db, ProgressPublisher pub
             .ToDictionaryAsync(u => u.Id, u => u.FullName, token);
         return rooms.Select(c => new RoomDto(c.Id, c.GetThesisId(), c.LecturerId, c.IsClosed(now))
         {
-            Partner = c.LecturerId == userId ? c.GetStudentName() : lecturers[c.LecturerId]
+            Partner = c.LecturerId == userId ? c.GetStudentName() : lecturers[c.LecturerId],
+            Round = c.GetRoundName()
         }).ToArray();
     }
 

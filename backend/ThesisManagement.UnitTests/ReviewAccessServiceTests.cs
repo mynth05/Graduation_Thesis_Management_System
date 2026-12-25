@@ -121,6 +121,7 @@ public sealed class ReviewAccessServiceTests
 
         Assert.Equal(_thesis.Id, item.ThesisId);
         Assert.Equal(AssignTime, item.AssignedAt);
+        Assert.Equal(_thesis.Round.Id, item.RoundId);
     }
 
     [Fact]

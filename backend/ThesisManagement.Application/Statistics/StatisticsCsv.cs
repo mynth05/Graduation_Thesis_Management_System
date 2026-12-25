@@ -23,6 +23,7 @@ public static class StatisticsCsv
             Row($"Đợt {i + 1}: nhận xét quá hạn", data.Stages[i].LateComments);
         }
         Row("Đã nộp báo cáo cuối", data.FinalSubmitted);
+        Row("Đủ điều kiện bảo vệ", data.DefenseEligible);
         Row("Bị từ chối bảo vệ (0 điểm)", data.Refused);
         Row("Đã công bố kết quả", data.Published);
         Row("Điểm trung bình", data.AverageScore);

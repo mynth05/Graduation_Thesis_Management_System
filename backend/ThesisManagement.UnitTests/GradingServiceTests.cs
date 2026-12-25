@@ -80,6 +80,7 @@ public sealed class GradingServiceTests
     {
         var reviewerView = Assert.Single(await ServiceFor(_reviewer).ListAsync(CancellationToken.None));
         Assert.Equal(new[] { ScoreType.Reviewer, ScoreType.Defense }, reviewerView.Scores.Select(s => s.Type));
+        Assert.Equal(_thesis.Round.Id, reviewerView.RoundId);
 
         var supervisorView = Assert.Single(await ServiceFor(_supervisor).ListAsync(CancellationToken.None));
         Assert.Equal(ScoreType.Supervisor, Assert.Single(supervisorView.Scores).Type);

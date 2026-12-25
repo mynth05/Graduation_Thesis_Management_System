@@ -5,7 +5,8 @@ export const date=value=>new Date(value).toLocaleString('vi-VN',{dateStyle:'shor
 export const pill=(text,type='')=>`<span class="pill ${type}">${esc(text)}</span>`;
 export const box=(title,body)=>`<section class="box">${title?`<h2>${esc(title)}</h2>`:''}${body}</section>`;
 export const empty=msg=>`<p class="empty">${esc(msg)}</p>`;
-export const line=(left,right='')=>`<div class="line item">${left}${right}</div>`;
+// Chữ trần ở hai vế sẽ dính vào nhau trong flex, nên bọc vế phải lại.
+export const line=(left,right='')=>`<div class="line item">${left}${right&&!right.startsWith('<')?`<span>${right}</span>`:right}</div>`;
 export const btn=(text,light=false)=>`<button class="btn btn-${light?'light':'primary'}">${text}</button>`;
 export const link=(path,text)=>`<a class="btn btn-light" href="#${path}">${text} ${icon('arrow-right')}</a>`;
 export const field=(label,name,type='text',attrs='')=>`<label>${label}<input class="form-control" name="${name}" type="${type}" required ${attrs}></label>`;
@@ -25,6 +26,10 @@ document.addEventListener('click',e=>{
  const text=button.previousElementSibling,native=button.nextElementSibling;
  native.value='';
  try{if(text.value&&!text.validity.patternMismatch){const d=readDate(text.value);native.valueAsNumber=+d-d.getTimezoneOffset()*60000}}catch{/* ngày sai thì mở lịch trống */}
+ if(typeof native.showPicker!=='function'){
+  text.focus();notify('Hãy nhập ngày/tháng/năm giờ:phút trực tiếp vào ô.');
+  return;
+ }
  native.showPicker();
 });
 document.addEventListener('input',e=>{
@@ -73,7 +78,7 @@ export async function api(path,method='GET',data,download=false){
  if(res.ok&&download)return res.blob();
  const result=await res.json().catch(()=>null);
  if(res.ok)return result;
- if(res.status===401&&state.token){state.logout();throw Error('Phiên đã hết hạn. Vui lòng đăng nhập lại.')}
+ if(res.status===401&&state.token&&headers.Authorization==='Bearer '+state.token){state.logout();throw Error('Phiên đã hết hạn. Vui lòng đăng nhập lại.')}
  const rows=Array.isArray(result?.errors)?result.errors.map(e=>`Dòng ${e.line} – ${e.message}`).join(' '):null;
  if(res.status>=500)throw Error('Máy chủ gặp lỗi. Vui lòng thử lại sau.');
  if(res.status===400&&result?.errors&&!rows)throw Error('Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường đã nhập.');

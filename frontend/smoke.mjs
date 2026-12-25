@@ -11,14 +11,22 @@ async function login(role,width=1360){
  await page.goto('https://localhost:7259/');
  await page.fill('[name=email]',role+'@campus.test');
  await page.fill('[name=password]',process.env.GTMS_DEMO_PASSWORD);
+ await page.click('#eye');
+ assert.equal(await page.locator('#eye').getAttribute('aria-label'),'Ẩn mật khẩu');
+ await page.click('#eye');
  await page.click('#signin button.btn-primary');
  await page.waitForSelector('.hero');
+ assert.ok(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundImage.includes('hust-campus.png')));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log('Đăng nhập',role,width);
  return page;
 }
 try{
  const student=await login('student');
+ const schema=await student.request.get('https://localhost:7259/openapi/v1.json');
+ assert.equal(schema.status(),200);
+ assert.ok(!Object.keys((await schema.json()).paths).some(path=>/weatherforecast/i.test(path)));
+ assert.equal((await student.request.get('https://localhost:7259/api/auth/me')).status(),401);
  const lecturer=await login('lecturer');
  const admin=await login('admin',390);
  const states=await admin.evaluate(async()=>{
@@ -80,6 +88,14 @@ try{
  await lecturer.fill('#comment1 textarea','Bản nháp');
  await lecturer.click('#comment1 [value=draft]');
  await lecturer.getByText('Bản nháp',{exact:true}).first().waitFor();
+ // Lần 2 chưa có bài và còn hạn nộp nên chỉ lưu nháp được.
+ assert.equal(await lecturer.locator('#comment2 [value=publish]').count(),0);
+ await go(student,'home');await go(student,'progress');
+ await student.fill('#submit2 textarea','Tóm tắt lần 2');
+ await student.setInputFiles('#submit2 input',textFile);
+ await student.click('#submit2 button');
+ await student.locator('[data-download]').nth(1).waitFor();
+ await go(lecturer,'home');await go(lecturer,'progress');
  for(const n of [1,2]){
   await lecturer.fill('#comment'+n+' textarea','Đánh giá lần '+n);
   await lecturer.click('#comment'+n+' [value=publish]');
@@ -121,14 +137,110 @@ try{
  console.log('Đã kiểm tra số thông báo chưa đọc trên chuông');
  // UC11, UC12, UC14, UC22: danh sách gồm mọi đợt, mỗi hồ sơ ghi rõ tên đợt.
  const mentor=await login('mentor'),reviewer=await login('reviewer');
+ // Giảng viên không hướng dẫn đợt nào vẫn thấy việc cần làm; phòng chat ghi tên đợt.
+ await reviewer.locator('.hero [href="#grading"]').waitFor();
+ await go(mentor,'chat');
+ assert.match(await mentor.locator('#room').innerText(),/Đợt chờ công bố · 2026-2027/);
  await go(mentor,'grading');
- assert.equal(await mentor.locator('#rounds').innerText(),'Tất cả các đợt');
- for(const name of ['Đợt chờ công bố','Đợt có đồ án dở dang'])await mentor.locator('#page').getByText(name).first().waitFor();
+ const chosen=page=>page.locator('#filter-round option:checked').innerText();
+ assert.equal(await chosen(mentor),'Tất cả các đợt');
+ for(const name of ['Đợt chờ công bố','Đợt có đồ án dở dang'])await mentor.locator('[data-thesis]').getByText(name).first().waitFor();
  for(const name of ['evaluate','dossiers','grading']){
   await go(reviewer,name);
-  assert.equal(await reviewer.locator('#rounds').innerText(),'Tất cả các đợt');
+  assert.equal(await chosen(reviewer),'Tất cả các đợt');
   await reviewer.locator('#page').getByText('Đợt chờ công bố').first().waitFor({state:'attached'});
  }
+ // Hồ sơ còn hạn, chưa nhập điểm đứng đầu. Lọc theo đợt và MSSV không làm mất điểm đang gõ.
+ const cards=reviewer.locator('[data-thesis]:visible');
+ const total=await cards.count();
+ assert.ok(total>1);
+ assert.match(await cards.first().innerText(),/Vũ Đức Nam[^]*Còn hạn nhập điểm/);
+ assert.match(await cards.last().innerText(),/Đã hết hạn nhập điểm/);
+ await cards.first().locator('[name=value]').first().fill('7.5');
+ await reviewer.selectOption('#filter-round','Đợt đang nhập điểm · 2026-2027');
+ await reviewer.fill('#filter-text','20260002');
+ assert.equal(await cards.count(),1);
+ assert.match(await cards.innerText(),/Vũ Đức Nam/);
+ await reviewer.fill('#filter-text','20260003');
+ await reviewer.getByText('Không có hồ sơ phù hợp với bộ lọc.').waitFor();
+ assert.equal(await cards.count(),0);
+ await reviewer.click('#filter-clear');
+ assert.equal(await cards.count(),total);
+ assert.equal(await chosen(reviewer),'Tất cả các đợt');
+ assert.equal(await cards.first().locator('[name=value]').first().inputValue(),'7.5');
+ for(const name of ['evaluate','dossiers']){
+  await go(reviewer,name);
+  const all=await reviewer.locator('#picked option').count();
+  await reviewer.fill('#filter-text','hoang thu trang');
+  assert.equal(await reviewer.locator('#picked option').count(),1);
+  await reviewer.locator('#detail').getByText('Hoàng Thu Trang · 20260003').waitFor();
+  assert.ok(await reviewer.locator('#filter-text').evaluate(el=>el===document.activeElement));
+  await reviewer.fill('#filter-text','khong co');
+  await reviewer.getByText('Không có hồ sơ phù hợp với bộ lọc.').waitFor();
+  assert.equal(await reviewer.locator('#detail').isVisible(),false);
+  await reviewer.click('#filter-clear');
+  assert.equal(await reviewer.locator('#picked option').count(),all);
+  await reviewer.locator('#detail').getByText('Hoàng Thu Trang · 20260003').waitFor();
+  // Tải hồ sơ lỗi khi chỉ còn một kết quả thì vẫn thử lại được.
+  const detail=/\/api\/(reviews|defenses)\/[^/]+$/;
+  await reviewer.route(detail,route=>route.abort());
+  await reviewer.fill('#filter-text','20260002');
+  await reviewer.locator('#retry').waitFor();
+  await reviewer.unroute(detail);
+  await reviewer.click('#retry');
+  await reviewer.locator('#detail').getByText('Vũ Đức Nam · 20260002').waitFor();
+  await reviewer.click('#filter-clear');
+ }
+ // Hồ sơ đầu tiên lỗi ngay khi vào trang: bộ lọc vẫn hiện và vẫn mở được hồ sơ khác.
+ for(const name of ['evaluate','dossiers']){
+  await go(reviewer,name);
+  const broken=await reviewer.locator('#picked').inputValue();
+  await go(reviewer,'notices');
+  const target=new RegExp('/api/(reviews|defenses)/'+broken+'$');
+  await reviewer.route(target,route=>route.abort());
+  await go(reviewer,name);
+  await reviewer.locator('#detail #retry').waitFor();
+  assert.ok(await reviewer.locator('#filter-text').isVisible());
+  const other=reviewer.locator(`#picked option:not([value="${broken}"])`).first();
+  const student=(await other.innerText()).split(' · ').slice(0,2).join(' · ');
+  await reviewer.selectOption('#picked',await other.getAttribute('value'));
+  await reviewer.locator('#detail').getByText(student).waitFor();
+  await reviewer.unroute(target);
+ }
+ // Các đợt trùng tên và năm học vẫn là lựa chọn riêng, mỗi lựa chọn chỉ trả hồ sơ của đợt đó.
+ const lists=/\/api\/(grading|reviews|defenses)$/;
+ await reviewer.route(lists,async route=>{
+  const response=await route.fetch();
+  await route.fulfill({response,json:(await response.json()).map(x=>({...x,round:'Đợt trùng tên · 2026-2027'}))});
+ });
+ for(const [name,path] of [['grading','grading'],['evaluate','reviews'],['dossiers','defenses']]){
+  await go(reviewer,'notices');
+  const loaded=reviewer.waitForResponse(r=>new URL(r.url()).pathname==='/api/'+path);
+  await go(reviewer,name);
+  const items=await (await loaded).json(),ids=[...new Set(items.map(x=>x.roundId))];
+  assert.ok(ids.length>1&&!ids.includes(undefined));
+  const labels=await reviewer.locator('#filter-round option').allInnerTexts();
+  assert.equal(new Set(labels).size,ids.length+1);
+  for(const id of ids){
+   await reviewer.selectOption('#filter-round',id);
+   const found=await reviewer.locator(name==='grading'?'[data-thesis]:visible h2':'#picked option').allInnerTexts();
+   const codes=items.filter(x=>x.roundId===id).map(x=>x.studentCode);
+   assert.deepEqual(found.map(text=>text.split(' · ')[1]).sort(),codes.sort());
+  }
+  await reviewer.click('#filter-clear');
+ }
+ await reviewer.unroute(lists);
+ console.log('Đã kiểm tra lọc theo đợt và tìm sinh viên');
+ await go(reviewer,'dossiers');
+ const report=reviewer.locator('[data-download$="/final-report"]').first();
+ await report.waitFor();
+ const download=reviewer.waitForEvent('download');
+ await report.click();
+ const pdfFile=await download;
+ assert.equal(await pdfFile.failure(),null);
+ const {readFile}=await import('node:fs/promises');
+ const bytes=await readFile(await pdfFile.path());
+ assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
  await go(reviewer,'notices');
  const reminder=await reviewer.locator('#page').getByText('Nhắc trước').first().innerText();
  assert.match(reminder,/hạn \d{2}:\d{2} \d{1,2}\/\d{1,2}\/\d{2}/);
@@ -186,6 +298,8 @@ try{
  // UC20: có biểu đồ khi đợt có điểm, có thông báo khi chưa có.
  await go(manager,'statistics');
  await manager.getByText('Chưa có đồ án nào có điểm cuối.').waitFor();
+ await manager.getByText('Đủ điều kiện bảo vệ',{exact:true}).waitFor();
+ assert.match(await manager.locator('.metric',{hasText:'Điểm trung bình'}).innerText(),/—/);
  await manager.selectOption('#round',{label:'Đợt chờ công bố · 2026-2027'});
  await manager.getByText('Chưa có đồ án nào có điểm cuối.').waitFor();
  await go(manager,'publish');
@@ -271,6 +385,7 @@ try{
  console.log('Đã kiểm tra ngày giờ kiểu Việt Nam');
  await student.click('.logout');
  await student.waitForSelector('#signin');
+ assert.equal(await student.title(),'Đăng nhập · Đồ án HUST');
  assert.deepEqual(errors,[]);
  console.log('Đã kiểm tra tiến độ, nháp, công bố, kết quả, PDF cuối, thông báo và đăng xuất');
 }finally{await browser.close()}

@@ -38,11 +38,13 @@ const routes={
 };
 let expiry,revision=0;
 function logout(){
+ document.title='Đăng nhập · Đồ án HUST';
  clearTimeout(expiry);revision++;s.hub?.stop();Object.keys(s).forEach(k=>delete s[k]);
  sessionStorage.removeItem('access');document.body.className='';history.replaceState(null,'',location.pathname);
  $('#app').replaceChildren($('#login').content.cloneNode(true));
  $('#eye').onclick=()=>{
   const input=$('[name=password]');input.type=input.type==='text'?'password':'text';
+  $('#eye').setAttribute('aria-label',input.type==='password'?'Hiện mật khẩu':'Ẩn mật khẩu');
   $('#eye').innerHTML=icon(input.type==='password'?'eye':'eye-slash');
  };
  bind('#signin',async data=>{
@@ -58,7 +60,7 @@ async function boot(){
  try{
   s.user=await api('auth/me');s.role=s.user.role;
   expiry=setTimeout(()=>{logout();notify('Phiên đã hết hạn.',true)},Date.parse(saved.expires)-Date.now());
-  const initials=s.user.fullName.split(' ').slice(-2).map(n=>n[0]).join('');
+  const initials=s.user.fullName.split(' ').slice(-2).map(n=>n[0]).join('').toUpperCase();
   $('#app').innerHTML=`<div id="shade"></div><aside><div class="brand">${icon('mortarboard-fill')} Đồ án <strong>HUST</strong></div>
   <small class="px-3 mb-2">KHÔNG GIAN LÀM VIỆC</small>
   <nav>${Object.entries(routes).filter(([,r])=>!r[3]||r[3].includes(s.role)).map(([key,r])=>`<a href="#${key}">${icon(r[1])}${r[0]}</a>`).join('')}</nav>
@@ -96,7 +98,7 @@ async function render(){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+path));
   const rounds=await api('rounds');if(id!==revision)return;
   s.roundId=rounds.find(x=>x.id===s.roundId)?.id||rounds[0]?.id;
-  $('#rounds').innerHTML=['chat','notices','evaluate','dossiers','grading'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):'Chưa có đợt đồ án';
+  $('#rounds').innerHTML=['evaluate','dossiers','grading'].includes(path)?'':['chat','notices'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):s.role==='Lecturer'?'Chưa có đợt hướng dẫn':'Chưa có đợt đồ án';
   if($('#round'))$('#round').onchange=e=>{s.roundId=e.target.value;s.thesisId=null;render()};
   s.base='rounds/'+s.roundId;
   const round=s.roundId?await api(s.base):null;if(id!==revision)return;
@@ -132,7 +134,7 @@ async function dashboard(){
  const alerts=(await api('notifications')).filter(n=>!n.readAt);
  const upcoming=(r?.archivedAt?[]:r?.milestones||[]).filter(m=>Date.parse(m.at)>Date.now());
  const metric=(path,i,label,value,tone='')=>`<a class="box metric" href="#${path}"><span class="tile ${tone}">${icon(i)}</span><div><small>${label}</small><b>${esc(value)}</b></div></a>`;
- let cards='',action='';
+ let cards='',action='',duties,title=r?.name||'Chưa có đợt đồ án.';
  if(s.role==='Admin'){
   const list=r?await api(s.base+'/eligibility'):[];
   cards=metric('rounds','calendar3','Trạng thái đợt',r?roundStatus(r):'Chưa tạo')+
@@ -146,6 +148,14 @@ async function dashboard(){
    metric('register','person-check','Đăng ký',request?['Chờ duyệt','Đã duyệt','Từ chối'][request.status]:'Chưa gửi','good')+
    metric('progress','calendar-event','Mốc sắp tới',upcoming.length?new Date(upcoming[0].at).toLocaleDateString('vi-VN'):'—','warn');
   action=request?.status===1?link('progress','Xem tiến độ'):link('register','Xem đăng ký');
+ }else if(!r&&(duties=await Promise.all([api('grading'),api('reviews'),api('defenses')])).some(x=>x.length)){
+  // Không hướng dẫn đợt nào nhưng vẫn có việc phản biện hoặc hội đồng.
+  const [scores,reviews,defenses]=duties;
+  const open=scores.filter(x=>!x.published&&Date.parse(x.deadline)>Date.now()&&x.scores.some(y=>y.value===null)).length;
+  title='Bạn có đồ án phản biện hoặc hội đồng.';
+  cards=metric('grading','pencil','Đồ án chờ nhập điểm',open,'warn')+metric('evaluate','pencil-square','Đồ án phản biện',reviews.length)+
+   metric('dossiers','folder2-open','Hồ sơ hội đồng',defenses.length,'good');
+  action=open?link('grading','Nhập điểm'):reviews.length?link('evaluate','Xem phản biện'):link('dossiers','Xem hồ sơ hội đồng');
  }else{
   const q=r?.quotas.find(x=>x.lecturerId===s.user.id);
   const pending=r?await api(s.base+'/supervision/pending'):[];
@@ -155,7 +165,7 @@ async function dashboard(){
  }
  const timeline=upcoming.slice(0,5).map(m=>{const d=new Date(m.at);return line(`<div class="d-flex align-items-center gap-3"><div class="datebox"><b>${d.getDate()}</b><small>Tháng ${d.getMonth()+1}</small></div><div><b>${milestones[m.type]}</b><br><small>${date(m.at)}</small></div></div>`)}).join('');
  return {html:`<div class="hero"><div><p class="eyebrow">TỔNG QUAN · ${roles[s.role].toUpperCase()}</p><h1>Xin chào, ${esc(s.user.fullName)}!</h1>
- <p class="mb-3">${esc(r?.name||'Chưa có đợt đồ án.')}</p>${action}</div><img src="/campus.svg" alt=""></div>
+ <p class="mb-3">${esc(title)}</p>${action}</div></div>
  ${s.role==='Student'?'':scoreWindow(r)}<div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
  ${box('Thông báo chưa đọc',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
 }

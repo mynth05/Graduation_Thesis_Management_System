@@ -48,6 +48,7 @@ internal sealed class BusinessErrorFilter : IExceptionFilter
             InvalidOperationException { Message: "Publication too early." } => (409, "Chưa hết hạn nhập điểm hoặc buổi bảo vệ chưa kết thúc."),
             InvalidOperationException { Message: "Unpublished result." } => (409, "Kết quả chưa được công bố."),
             InvalidOperationException { Message: "Unknown score." } => (404, "Không tìm thấy điểm cần hiệu chỉnh."),
+            InvalidOperationException { Message: "Submission still open." } => (409, "Sinh viên chưa nộp bài và vẫn còn hạn nộp, chỉ công bố được sau hạn nộp."),
             InvalidOperationException { Message: "Final report required." } => (409, "Đồ án chưa nộp báo cáo cuối hoặc đã được xác nhận."),
             InvalidOperationException { Message: "Thesis already defended." } => (409, "Đồ án đã xếp hội đồng, đã công bố hoặc đã kết thúc."),
             InvalidOperationException { Message: "Round archived." } => (409, "Đợt đã được lưu trữ."),

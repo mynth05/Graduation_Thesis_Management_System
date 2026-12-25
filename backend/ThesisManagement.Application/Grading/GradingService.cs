@@ -7,7 +7,7 @@ namespace ThesisManagement.Application.Grading;
 public sealed record ScoreInput(decimal Value, string? Comment);
 public sealed record OwnScoreDto(ScoreType Type, decimal? Value);
 public sealed record GradingThesisDto(Guid ThesisId, string StudentCode, string StudentName, string? Title,
-    IReadOnlyList<OwnScoreDto> Scores, DateTimeOffset Deadline, bool Published, string Round);
+    IReadOnlyList<OwnScoreDto> Scores, DateTimeOffset Deadline, bool Published, Guid RoundId, string Round);
 public sealed record ScoreDto(Guid ThesisId, ScoreType Type, decimal Value, string? Comment,
     int DefenseSheets, decimal? CommitteeScore);
 
@@ -53,7 +53,7 @@ public sealed class GradingService(IGradingRepository repository, ICurrentUser c
                 x.roles.Select(role => new OwnScoreDto(role.Type,
                     x.item.Result?.Find(role.Type, lecturer.Id)?.Value)).ToArray(),
                 x.item.Thesis.Round.ScoreDeadline, x.item.Result?.IsPublished == true,
-                x.item.Thesis.Round.Name + " · " + x.item.Thesis.Round.AcademicYear))
+                x.item.Thesis.Round.Id, x.item.Thesis.Round.Name + " · " + x.item.Thesis.Round.AcademicYear))
             .ToArray();
     }
 

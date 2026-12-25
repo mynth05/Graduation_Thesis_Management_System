@@ -228,12 +228,24 @@ public sealed class DomainTests
     public void PublishedCommentLocksSubmissionAndText()
     {
         var stage = Approve().Progress[0];
+        stage.Submit(_pdf, Day(1));
         stage.CommentOnProgress("Draft", Day(1));
         stage.CommentOnProgress("Ready", Day(1));
         stage.PublishComment(Day(1));
         Assert.Throws<InvalidOperationException>(() => stage.CommentOnProgress("Changed", Day(2)));
         Assert.Throws<InvalidOperationException>(() => stage.Submit(_pdf, BeforeDay(2)));
         Assert.Equal("Ready", stage.PublishedComment!.Content);
+    }
+
+    [Fact]
+    public void MissingSubmissionIsPublishedOnlyAfterSubmissionDeadline()
+    {
+        var stage = Approve().Progress[0];
+        stage.CommentOnProgress("No report", Day(1));
+        Assert.Throws<InvalidOperationException>(() => stage.PublishComment(BeforeDay(2)));
+        Assert.False(stage.IsPublished);
+        stage.PublishComment(Day(2));
+        Assert.True(stage.PublishedComment!.MissingSubmission);
     }
 
     [Fact]
