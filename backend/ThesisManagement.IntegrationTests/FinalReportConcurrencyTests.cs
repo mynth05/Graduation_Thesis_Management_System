@@ -22,12 +22,13 @@ public sealed class FinalReportConcurrencyTests
         var quota = round.SetQuota(admin.CreateLecturer("lecturer", "Lecturer", new Department("IT")), 1, now);
         round.Open(now);
         var thesis = entry.Register(quota, now).Approve(now);
+        var pdf = new FileRef("report.pdf", "application/pdf", 1024, "test");
         foreach (var stage in thesis.Progress)
         {
+            stage.Submit(pdf, now);
             stage.CommentOnProgress("Đã nhận xét", now);
             stage.PublishComment(now);
         }
-        var pdf = new FileRef("report.pdf", "application/pdf", 1024, "test");
         thesis.SubmitFinal("A", pdf, now);
         var original = thesis.OfficialReport!.Id;
         await using (var seed = database.CreateContext())

@@ -10,7 +10,7 @@ public sealed record ScoreBand(string Label, int Count);
 public sealed record UnsettledThesisDto(Guid ThesisId, string StudentCode, string StudentName, bool CanClose);
 public sealed record RoundStatisticsDto(Guid RoundId, string Name, string AcademicYear, DateTimeOffset? ArchivedAt,
     int Students, int Eligible, int Supervised, IReadOnlyList<StageStatistics> Stages, int FinalSubmitted,
-    int Refused, int Published, IReadOnlyList<LecturerStatistics> Lecturers, IReadOnlyList<ScoreBand> Scores,
+    int DefenseEligible, int Refused, int Published, IReadOnlyList<LecturerStatistics> Lecturers, IReadOnlyList<ScoreBand> Scores,
     decimal AverageScore, IReadOnlyList<UnsettledThesisDto> Unsettled);
 
 // Đợt kèm hồ sơ và kết quả theo mã đồ án.
@@ -37,6 +37,7 @@ public static class RoundStatistics
             new[] { MilestoneType.FirstProgress, MilestoneType.SecondProgress }
                 .Select(stage => Stage(stage, theses, now)).ToArray(),
             theses.Count(t => t.OfficialReport is not null),
+            theses.Count(t => t.EligibleAt is not null),
             theses.Count(t => t.Status == ThesisStatus.NotEligible),
             theses.Count(t => t.Status == ThesisStatus.Published),
             round.Quotas.OrderBy(q => q.Lecturer.FullName).Select(q => new LecturerStatistics(q.Lecturer.FullName,

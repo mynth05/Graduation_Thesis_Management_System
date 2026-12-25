@@ -71,10 +71,16 @@ public sealed partial class AuthenticationApiTests
         (await _client.PostAsJsonAsync(first + "/publish", new { })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict,
             (await _client.PutAsJsonAsync(first + "/draft", new { content = "edit" })).StatusCode);
-        (await _client.PostAsJsonAsync(url + "/stages/2/publish", new { content = "Chưa nộp" })).EnsureSuccessStatusCode();
+        // Chưa có bài và còn hạn nộp thì chưa được công bố.
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await _client.PostAsJsonAsync(url + "/stages/2/publish", new { content = "Chưa nộp" })).StatusCode);
+        await LoginAsync("Student");
+        (await UploadAsync(url + "/stages/2/submissions", "summary", "C", "three"u8.ToArray())).EnsureSuccessStatusCode();
+        await LoginAsync("Lecturer");
+        (await _client.PostAsJsonAsync(url + "/stages/2/publish", new { content = "Đạt" })).EnsureSuccessStatusCode();
         await LoginAsync("Student");
         var published = (await _client.GetFromJsonAsync<StudentOutcome>(url + "/published"))!;
-        Assert.True(published.Second!.MissingSubmission);
+        Assert.False(published.Second!.MissingSubmission);
         Assert.Null(published.Outcome);
         Assert.Equal(HttpStatusCode.Conflict,
             (await UploadAsync(first + "/submissions", "summary", "Late", "late"u8.ToArray())).StatusCode);

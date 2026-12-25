@@ -143,9 +143,11 @@ public sealed class ProgressStage : Entity
         CommentedAt = now;
     }
 
+    // UC05 E1: chưa có bài nộp thì chỉ công bố sau hạn nộp, vì sinh viên vẫn còn quyền nộp.
     public void PublishComment(DateTimeOffset now)
     {
         RequireCommentWindow(now);
+        Ensure(Official is not null || SubmissionDeadline.IsPassed(now), "Submission still open.");
         Ensure(now >= CommentedAt && now >= (Official?.SubmittedAt ?? CreatedAt), "Comment or valid time required.");
         (_comment ?? throw new InvalidOperationException("Comment required.")).Publish(Official is null);
         PublishedAt = now;
