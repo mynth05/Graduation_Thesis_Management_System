@@ -88,6 +88,14 @@ try{
  await lecturer.fill('#comment1 textarea','Bản nháp');
  await lecturer.click('#comment1 [value=draft]');
  await lecturer.getByText('Bản nháp',{exact:true}).first().waitFor();
+ // Lần 2 chưa có bài và còn hạn nộp nên chỉ lưu nháp được.
+ assert.equal(await lecturer.locator('#comment2 [value=publish]').count(),0);
+ await go(student,'home');await go(student,'progress');
+ await student.fill('#submit2 textarea','Tóm tắt lần 2');
+ await student.setInputFiles('#submit2 input',textFile);
+ await student.click('#submit2 button');
+ await student.locator('[data-download]').nth(1).waitFor();
+ await go(lecturer,'home');await go(lecturer,'progress');
  for(const n of [1,2]){
   await lecturer.fill('#comment'+n+' textarea','Đánh giá lần '+n);
   await lecturer.click('#comment'+n+' [value=publish]');
@@ -290,6 +298,7 @@ try{
  // UC20: có biểu đồ khi đợt có điểm, có thông báo khi chưa có.
  await go(manager,'statistics');
  await manager.getByText('Chưa có đồ án nào có điểm cuối.').waitFor();
+ await manager.getByText('Đủ điều kiện bảo vệ',{exact:true}).waitFor();
  assert.match(await manager.locator('.metric',{hasText:'Điểm trung bình'}).innerText(),/—/);
  await manager.selectOption('#round',{label:'Đợt chờ công bố · 2026-2027'});
  await manager.getByText('Chưa có đồ án nào có điểm cuối.').waitFor();

@@ -94,7 +94,7 @@ public sealed class StatisticsServiceTests
     {
         var data = await Service().GetAsync(_round.Id, default);
         Assert.Equal((3, 2, 2), (data.Students, data.Eligible, data.Supervised));
-        Assert.Equal((2, 1, 0), (data.FinalSubmitted, data.Refused, data.Published));
+        Assert.Equal((2, 1, 1, 0), (data.FinalSubmitted, data.DefenseEligible, data.Refused, data.Published));
         Assert.All(data.Stages, s => Assert.Equal((0, 2, 0), (s.Submitted, s.NotSubmitted, s.LateComments)));
         Assert.Equal(new LecturerStatistics("supervisor", 2, 5), Assert.Single(data.Lecturers));
     }
