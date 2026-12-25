@@ -5,7 +5,8 @@ export const date=value=>new Date(value).toLocaleString('vi-VN',{dateStyle:'shor
 export const pill=(text,type='')=>`<span class="pill ${type}">${esc(text)}</span>`;
 export const box=(title,body)=>`<section class="box">${title?`<h2>${esc(title)}</h2>`:''}${body}</section>`;
 export const empty=msg=>`<p class="empty">${esc(msg)}</p>`;
-export const line=(left,right='')=>`<div class="line item">${left}${right}</div>`;
+// Chữ trần ở hai vế sẽ dính vào nhau trong flex, nên bọc vế phải lại.
+export const line=(left,right='')=>`<div class="line item">${left}${right&&!right.startsWith('<')?`<span>${right}</span>`:right}</div>`;
 export const btn=(text,light=false)=>`<button class="btn btn-${light?'light':'primary'}">${text}</button>`;
 export const link=(path,text)=>`<a class="btn btn-light" href="#${path}">${text} ${icon('arrow-right')}</a>`;
 export const field=(label,name,type='text',attrs='')=>`<label>${label}<input class="form-control" name="${name}" type="${type}" required ${attrs}></label>`;

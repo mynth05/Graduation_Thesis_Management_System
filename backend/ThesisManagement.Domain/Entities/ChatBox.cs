@@ -33,6 +33,7 @@ public sealed class ChatBox : Entity
     }
 
     public string GetStudentName() => _thesis.Student.FullName;
+    public string GetRoundName() => $"{_thesis.Round.Name} · {_thesis.Round.AcademicYear}";
     public Guid GetThesisId() => _thesis.Id;
     public bool IsClosed(DateTimeOffset now) => _thesis.Round.IsClosed(now);
     public Guid LecturerId { get; private set; }

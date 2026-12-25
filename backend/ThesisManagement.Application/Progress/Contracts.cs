@@ -21,6 +21,7 @@ public sealed record ThesisDto(Guid Id, StageDto[] Stages, VersionDto[] FinalRep
 public sealed record RoomDto(Guid Id, Guid ThesisId, Guid LecturerId, bool ReadOnly)
 {
     public string? Partner { get; init; }
+    public string? Round { get; init; }
 }
 public sealed record MessageDto(Guid Id, Guid SenderId, string Body, DateTimeOffset SentAt, string? Attachment);
 public sealed record NoticeDto(Guid Id, string Body, DateTimeOffset At, NotificationType Type, DateTimeOffset? ReadAt);

@@ -121,6 +121,10 @@ try{
  console.log('Đã kiểm tra số thông báo chưa đọc trên chuông');
  // UC11, UC12, UC14, UC22: danh sách gồm mọi đợt, mỗi hồ sơ ghi rõ tên đợt.
  const mentor=await login('mentor'),reviewer=await login('reviewer');
+ // Giảng viên không hướng dẫn đợt nào vẫn thấy việc cần làm; phòng chat ghi tên đợt.
+ await reviewer.locator('.hero [href="#grading"]').waitFor();
+ await go(mentor,'chat');
+ assert.match(await mentor.locator('#room').innerText(),/Đợt chờ công bố · 2026-2027/);
  await go(mentor,'grading');
  assert.equal(await mentor.locator('#rounds').innerText(),'Tất cả các đợt');
  for(const name of ['Đợt chờ công bố','Đợt có đồ án dở dang'])await mentor.locator('#page').getByText(name).first().waitFor();
@@ -186,6 +190,7 @@ try{
  // UC20: có biểu đồ khi đợt có điểm, có thông báo khi chưa có.
  await go(manager,'statistics');
  await manager.getByText('Chưa có đồ án nào có điểm cuối.').waitFor();
+ assert.match(await manager.locator('.metric',{hasText:'Điểm trung bình'}).innerText(),/—/);
  await manager.selectOption('#round',{label:'Đợt chờ công bố · 2026-2027'});
  await manager.getByText('Chưa có đồ án nào có điểm cuối.').waitFor();
  await go(manager,'publish');
