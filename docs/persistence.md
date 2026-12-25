@@ -1,5 +1,7 @@
 # Lưu dữ liệu UC19 và UC21 trên MySQL
 
+> Ghi chép trong quá trình phát triển, giữ lại để tham khảo. Hiện trạng cuối cùng xem ở [README](../README.md) và báo cáo.
+
 Dùng chung `ThesisDbContext` trong Infrastructure. Nhánh này dùng [MySql.EntityFrameworkCore 10.0.12](https://www.nuget.org/packages/MySql.EntityFrameworkCore/10.0.12), EF Core 10.0.16 và dotnet-ef 10.0.16 trên .NET 10. Đã kiểm thử với MySQL Server 8.0.45. Không cần Docker.
 
 ## Cấu hình và migration

@@ -1,6 +1,6 @@
-# Đối chiếu OOP và luồng của Hiếu
+# Đối chiếu tiêu chí OOP
 
-Đối chiếu bản ghép integration/frontend-statistics với báo cáo 2026. Đây là tự đánh giá kỹ thuật, chưa xác nhận kết quả chung của hai thành viên. Tên tệp C# dưới đây thuộc backend/ThesisManagement.*. Các bài kiểm thử thuộc UnitTests hoặc IntegrationTests. Kịch bản Edge nằm tại frontend/smoke.mjs.
+Đối chiếu mã nguồn với báo cáo 2026, cập nhật ngày 25/12/2026. Đây là nhóm tự đánh giá. Tên tệp C# dưới đây thuộc backend/ThesisManagement.*. Các bài kiểm thử thuộc UnitTests hoặc IntegrationTests. Kịch bản Edge nằm tại frontend/smoke.mjs.
 
 ## Luồng và hợp đồng tích hợp
 
@@ -22,28 +22,30 @@
 
 | # | Tự đánh giá | Bằng chứng hoặc việc cần bổ sung |
 |---|---|---|
-| 1 | Đạt một phần | Phân công công việc.md và bảng trên xác định tác nhân, 11 UC của Hiếu. Cần chạy chung các UC còn lại. |
+| 1 | Đạt | 22 use case, mỗi người 11. Luồng của Hiếu ở bảng trên, luồng của Thuý kiểm tra trong UnitTests, IntegrationTests và frontend/smoke.mjs. |
 | 2 | Đạt | Domain/Entities có User, Student, Lecturer, Admin, Department, ThesisRound, Milestone, StudentRound, SupervisionQuota, SupervisionRequest, Thesis, ChatBox, Message, Submission, FinalReport, ProgressComment. Xem domain-implementation.md và DomainTests.cs. |
 | 3 | Đạt | DomainTests.cs kiểm tra tín chỉ, suất, đăng ký, nộp, khóa nhận xét, hội đồng, điểm và công bố. Ví dụ ZeroQuotaBlocksRegistration, TwoSheetsCannotPublish. |
 | 4 | Đạt | public/app.js tách menu theo vai trò, service xử lý nghiệp vụ. RoundImportsCreditsAndRestrictsDecisionsToSelectedLecturer kiểm tra quyền phía máy chủ. |
-| 5 | Đạt một phần | UML cần đồng bộ Accounts.cs, Reports.cs và trạng thái bảo vệ sau tích hợp. |
+| 5 | Đạt | Báo cáo có sơ đồ lớp phân tích (trang 30) và sơ đồ lớp thiết kế theo năm nhóm (trang 71–73). |
 | 6 | Đạt | FinalReport kế thừa Submission, ProgressRepository thực thi IProgressRepository, Thesis sở hữu các bản nộp và tham chiếu Lecturer, ReviewerRooms phụ thuộc Thesis. ApprovedRegistrationPreservesChatReportsAndOfficialVersions kiểm tra quan hệ. |
-| 7 | Đạt một phần | frontend.md có hai luồng của Hiếu, smoke.mjs kiểm tra thực tế. Cần kiểm chứng hai sơ đồ của Thúy. |
+| 7 | Đạt | Tám sơ đồ tuần tự trong báo cáo (trang 34–52), mỗi người bốn sơ đồ. |
 | 8 | Đạt | Các csproj tách API, Application, Domain, Infrastructure. Domain không phụ thuộc EF. Kiểm tra bằng build solution. |
-| 9 | Đạt một phần | State thay đổi hành vi theo trạng thái, Observer tách người nhận sự kiện. Cần kiểm chứng thêm mẫu của Thúy. |
-| 10 | Đạt một phần | Registration.cs có PendingState và ClosedState. RegistrationEvents.cs có RegistrationPublisher và IRegistrationObserver. Cần đối chiếu vai trò các lớp mẫu còn lại. |
-| 11 | Đạt một phần | Approve ủy quyền theo trạng thái. RejectionReachesBothObserversWithCorrectRecipientAndReason kiểm tra hai observer. AverageOfThreeSheets được sử dụng trong kiểm thử công bố và hiệu chỉnh điểm. |
-| 12 | Đạt một phần | Có thể thêm observer qua DI, đổi lại cần quản lý lỗi sau commit. Cần hai thành viên trình diễn mở rộng trực tiếp. |
+| 9 | Đạt | State và Observer (Hiếu), Factory Method và Strategy (Thuý). Lý do chọn ở trang 74–78 của báo cáo. |
+| 10 | Đạt | Registration.cs có PendingState, ClosedState. RegistrationEvents.cs có RegistrationPublisher, IRegistrationObserver. Grading.cs có GradingRole với ba lớp con và IDefenseScoreStrategy. |
+| 11 | Đạt | Approve ủy quyền theo trạng thái. RejectionReachesBothObserversWithCorrectRecipientAndReason kiểm tra hai observer. GradingRole.Issue gọi CreateScore của lớp con. DefenseStrategyCanBeSwapped kiểm tra đổi cách tính. |
+| 12 | Đạt | MedianOfThreeSheets mở rộng Strategy mà không sửa Result. Cơ chế publisher và observer được dùng tiếp cho tiến độ, phản biện, hội đồng. State dùng tiếp cho ProgressComment. Đánh giá ở trang 78 của báo cáo. |
 | 13 | Đạt | StudentRound.Requests chỉ đọc, UpdateCredits kiểm tra trạng thái. ClosedRoundLocksCreditsAndQuotas kiểm tra đóng gói. |
 | 14 | Đạt | User.GetRole trừu tượng và ba override, PolymorphicRolesMatchJwtPolicies. FinalReport dùng chung hợp đồng đọc Submission trong ProgressService.DownloadAsync. |
 | 15 | Đạt | ProgressService điều phối, ProgressRepository quản lý transaction, IProgressObserver chỉ nhận AfterCommitAsync. JournalFailureRollsBackApprovalAndNotifications kiểm tra rollback ở phân hệ đăng ký. |
-| 16 | Đạt một phần | Contracts.cs có IReviewerRooms, IPublishedOutcomes, IScoreTasks. Đã kiểm tra dữ liệu thật trên MySQL riêng. Cần kiểm tra phòng phản biện qua trình duyệt. |
-| 17 | Đạt một phần | scripts/package.py xuất ứng dụng Windows x64 kèm runtime và giao diện. Xem chay-ban-demo.md. Cần nghiệm thu trên máy thứ hai. |
-| 18 | Đạt một phần | Demo ba vai trò và hơn 20 ca trong hai project test. Chưa xác nhận phân bổ và dữ liệu liên thông cả nhóm. |
-| 19 | Đạt một phần | BusinessErrorFilter.cs, appsettings.json, nhánh chức năng và lịch sử Git. Chưa xác nhận phân bổ commit của nhóm khi tích hợp. |
-| 20 | Đạt một phần | README.md, frontend.md, smoke.mjs có hướng dẫn và kịch bản. Cần đồng bộ báo cáo cuối và diễn tập hai người. |
+| 16 | Đạt | Contracts.cs có IReviewerRooms, IPublishedOutcomes, IScoreTasks. IntegrationFlowTests.cs kiểm tra hai phân hệ trên MySQL riêng. |
+| 17 | Đạt một phần | scripts/package.py xuất ứng dụng Windows x64 kèm runtime và giao diện, đã chạy thử từ gói giải nén. Máy chạy vẫn cần MySQL, Python và OpenSSL. Chưa nghiệm thu trên máy thứ hai. |
+| 18 | Đạt | DemoData.cs có năm đợt mẫu liên thông. 249 ca kiểm thử đơn vị và 51 ca tích hợp, cả hai thành viên cùng viết. |
+| 19 | Đạt | BusinessErrorFilter.cs, appsettings.json, nhánh chức năng, Pull Request và lịch sử commit của cả hai thành viên. |
+| 20 | Đạt | Báo cáo, README.md, chay-ban-demo.md và kịch bản kiểm thử trình duyệt smoke.mjs. |
 
-## Điểm cần sửa trong báo cáo và thống nhất
+## Ghi chú trước khi chốt báo cáo
+
+Các điểm dưới đây được ghi ngày 23/12/2026, số trang theo bản báo cáo khi đó.
 
 - Trang 28 và 50 ghi User.GetRole trả AccountRole. Tên PascalCase khác getRole theo quy ước C#. Identity quản lý thông tin đăng nhập. Phản biện và hướng dẫn là vai trò theo đồ án. Score.Type là thuộc tính thay cho hàm đọc loại điểm.
 - Trang 29 cần đối chiếu trạng thái từ chối bảo vệ và đã bảo vệ với nhánh của Thúy trước khi chốt sơ đồ. Trang 62 ghi rõ cửa sổ nhắc, đơn vị dung lượng và tách cấu hình điểm. Xác nhận một hay nhiều tệp mỗi lần nộp UC04.
