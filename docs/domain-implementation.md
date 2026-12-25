@@ -49,7 +49,7 @@ Các phương thức nhận DateTimeOffset từ bên gọi. Khóa đăng ký, n�
 ## Các điểm đã rà soát
 
 - Sequence của yêu cầu và Version của bản nộp xác định bản mới nhất kể cả khi trùng thời gian hoặc thứ tự tải thay đổi. Không dùng thứ tự vật lý của bảng.
-- Kiểm tra mốc duyệt, nhận xét, nộp cuối, đủ điều kiện, phản biện, ghi và công bố điểm. Lỗi còn tồn tại ở UC14: DefenseScoreSheet.CanGrade kiểm tra giờ bắt đầu thay vì giờ kết thúc. Test dùng ca trước giờ bắt đầu và sau giờ kết thúc, chưa xác nhận việc chặn giữa buổi.
+- Kiểm tra mốc duyệt, nhận xét, nộp cuối, đủ điều kiện, phản biện, ghi và công bố điểm. Ở UC14, DefenseScoreSheet.CanGrade chỉ cho chấm từ giờ kết thúc buổi bảo vệ. Test DefenseCannotBeGradedDuringSession xác nhận việc chặn giữa buổi.
 - Kiểm tra lại tài khoản khi quyết định yêu cầu, ghi tiến độ, phản biện và xếp hội đồng. Chat và lịch sử hiệu chỉnh trả bản chụp để lần đọc trước không nhận thêm nội dung sau khi mất quyền.
 - Mỗi Score chỉ gắn một Result. Hiệu chỉnh giữ nguyên Id phiếu, ghi giá trị trước và sau, tính lại điểm khi đọc. Không cho phép công bố lần hai để thay trọng số.
 - 38 test ban đầu có kiểm tra hành vi. Một số phép thử gộp nhiều điều kiện, ví dụ ghi lại điểm sau công bố cũng trùng phiếu. Đã bổ sung test riêng cho công bố lại, sửa điểm sai, quyền và các biên thời gian.

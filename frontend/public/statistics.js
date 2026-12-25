@@ -7,9 +7,9 @@ export async function statistics(){
  if(!s.round)return {html:box('',empty('Chưa có đợt đồ án.'))};
  const root=s.base,data=await api(root+'/statistics');
  const archived=!!data.archivedAt,due=s.round.milestones[10].at,finished=Date.parse(due)<=Date.now();
- const metric=(label,value)=>`<div class="box metric"><div><small>${label}</small><b>${number(value)}</b></div></div>`;
+ const metric=(label,value)=>`<div class="box metric"><div><small>${label}</small><b>${value===null?'—':number(value)}</b></div></div>`;
  const cards=[['Sinh viên',data.students],['Đủ điều kiện tín chỉ',data.eligible],['Có giảng viên hướng dẫn',data.supervised],['Đã nộp báo cáo cuối',data.finalSubmitted],
-  ['Không được bảo vệ (0 điểm)',data.refused],['Đã công bố kết quả',data.published],['Điểm trung bình',data.averageScore]].map(x=>metric(...x)).join('');
+  ['Không được bảo vệ (0 điểm)',data.refused],['Đã công bố kết quả',data.published],['Điểm trung bình',data.scores.some(x=>x.count)?data.averageScore:null]].map(x=>metric(...x)).join('');
  const stages=box('Tiến độ',table(['Lần','Đã nộp','Chưa nộp','Nhận xét quá hạn'],data.stages.map((x,i)=>['Lần '+(i+1),x.submitted,x.notSubmitted,x.lateComments])));
  const top=Math.max(...data.scores.map(x=>x.count));
  const chart=top?`<div class="chart" aria-hidden="true">${data.scores.map(x=>`<small>${esc(x.label)}</small><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect width="${x.count/top*100}" height="10"/></svg><b>${x.count}</b>`).join('')}</div>`:empty('Chưa có đồ án nào có điểm cuối.');

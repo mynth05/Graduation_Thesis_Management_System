@@ -33,7 +33,7 @@ export async function chat(){
  s.room=id;
  return {html:`<div class="box stack">
  <div class="line"><b>Phòng trò chuyện</b><span id="live" class="pill">Đang kết nối…</span></div>
- ${select('room',rooms,x=>x.partner+' · '+x.thesisId.slice(0,8)+(x.readOnly?' · Chỉ đọc':''),'Phòng trao đổi',id)}
+ ${select('room',rooms,x=>x.partner+' · '+x.round+(x.readOnly?' · Chỉ đọc':''),'Phòng trao đổi',id)}
  <div id="messages" class="messages" aria-live="polite">Đang tải lịch sử…</div>
  ${room.readOnly?empty('Đợt đã kết thúc. Bạn chỉ có thể đọc tin nhắn.'):
  `<form id="message"><label>Tin nhắn<textarea name="body" class="form-control" placeholder="Nhập nội dung trao đổi…" required maxlength="4000"></textarea></label>

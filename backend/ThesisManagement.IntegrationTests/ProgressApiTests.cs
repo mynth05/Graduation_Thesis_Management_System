@@ -98,7 +98,9 @@ public sealed partial class AuthenticationApiTests
         var (_, room) = await SeedThesisAsync();
         var url = $"/api/chats/{room}/messages";
         await LoginAsync("Student");
-        Assert.Equal(room, Assert.Single((await _client.GetFromJsonAsync<RoomDto[]>("/api/chats"))!).Id);
+        var listed = Assert.Single((await _client.GetFromJsonAsync<RoomDto[]>("/api/chats"))!);
+        Assert.Equal(room, listed.Id);
+        Assert.False(string.IsNullOrWhiteSpace(listed.Round));
         var response = await UploadAsync(url, "body", "Hello", "file"u8.ToArray());
         response.EnsureSuccessStatusCode();
         var message = (await response.Content.ReadFromJsonAsync<MessageDto>())!;

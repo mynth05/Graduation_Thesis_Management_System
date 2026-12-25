@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MySql.Data.MySqlClient;
 using ThesisManagement.Domain.Entities;
 using ThesisManagement.Domain.Enums;
+using ThesisManagement.Domain.ValueObjects;
 using ThesisManagement.Infrastructure.Authentication;
 using ThesisManagement.Application.Progress;
 using UglyToad.PdfPig.Content;
@@ -101,17 +102,23 @@ public static class DemoData
         var quota = round.SetQuota(supervisor, 5, start);
         round.Open(start);
         var thesis = entry.Register(quota, start).Approve(start);
+        async Task<FileRef> PdfAsync(string fileName)
+        {
+            var pdf = new PdfDocumentBuilder();
+            pdf.AddPage(PageSize.A4);
+            using var content = new MemoryStream(pdf.Build());
+            return await files.StageAsync(new Upload(fileName, "application/pdf", content), 10 * 1024 * 1024, true, default);
+        }
+
         foreach (var stage in thesis.Progress)
         {
+            stage.Submit(await PdfAsync("bao-cao-tien-do.pdf"), "Hoàn thành các chức năng theo kế hoạch.",
+                stage.SubmissionDeadline.At.AddDays(-1));
             stage.CommentOnProgress("Đúng tiến độ, cần bổ sung kiểm thử.", stage.SubmissionDeadline.At);
             stage.PublishComment(stage.SubmissionDeadline.At);
         }
 
-        var pdf = new PdfDocumentBuilder();
-        pdf.AddPage(PageSize.A4);
-        using var content = new MemoryStream(pdf.Build());
-        var file = await files.StageAsync(new Upload("bao-cao-cuoi.pdf", "application/pdf", content),
-            10 * 1024 * 1024, true, default);
+        var file = await PdfAsync("bao-cao-cuoi.pdf");
         var submitted = At(MilestoneType.FinalReport).AddDays(-1);
         thesis.SubmitFinal("Hệ thống quản lý thư viện số", file, submitted);
         thesis.ConfirmEligibility(submitted.AddHours(1));
