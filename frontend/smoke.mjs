@@ -19,6 +19,10 @@ async function login(role,width=1360){
 }
 try{
  const student=await login('student');
+ const schema=await student.request.get('https://localhost:7259/openapi/v1.json');
+ assert.equal(schema.status(),200);
+ assert.ok(!Object.keys((await schema.json()).paths).some(path=>/weatherforecast/i.test(path)));
+ assert.equal((await student.request.get('https://localhost:7259/api/auth/me')).status(),401);
  const lecturer=await login('lecturer');
  const admin=await login('admin',390);
  const states=await admin.evaluate(async()=>{
@@ -133,6 +137,16 @@ try{
   assert.equal(await reviewer.locator('#rounds').innerText(),'Tất cả các đợt');
   await reviewer.locator('#page').getByText('Đợt chờ công bố').first().waitFor({state:'attached'});
  }
+ await go(reviewer,'dossiers');
+ const report=reviewer.locator('[data-download$="/final-report"]').first();
+ await report.waitFor();
+ const download=reviewer.waitForEvent('download');
+ await report.click();
+ const pdfFile=await download;
+ assert.equal(await pdfFile.failure(),null);
+ const {readFile}=await import('node:fs/promises');
+ const bytes=await readFile(await pdfFile.path());
+ assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
  await go(reviewer,'notices');
  const reminder=await reviewer.locator('#page').getByText('Nhắc trước').first().innerText();
  assert.match(reminder,/hạn \d{2}:\d{2} \d{1,2}\/\d{1,2}\/\d{2}/);

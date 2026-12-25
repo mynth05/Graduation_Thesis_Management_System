@@ -7,8 +7,6 @@ using ThesisManagement.Domain.Enums;
 using ThesisManagement.Domain.ValueObjects;
 using ThesisManagement.Infrastructure.Authentication;
 using ThesisManagement.Application.Progress;
-using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.Writer;
 
 namespace ThesisManagement.Infrastructure.Persistence;
 
@@ -63,7 +61,7 @@ public static class DemoData
         Grade(db, await AddDefendedAsync(db, files, graded, mentor, reviewer, chair, secretary,
             "Đợt chờ công bố", now.AddDays(-8)), secretary);
         Grade(db, await AddDefendedAsync(db, files, pending, mentor, reviewer, chair, secretary,
-            "Đợt thiếu điểm", now.AddDays(-9)), null);      
+            "Đợt thiếu điểm", now.AddDays(-9)), null);
         // Đợt đã qua mốc công bố nhưng sinh viên dừng giữa chừng: thử kết thúc đồ án rồi lưu trữ.
         var stopped = new ThesisRound("Đợt có đồ án dở dang", "2026-2027", Enum.GetValues<MilestoneType>()
             .Select(type => new Milestone(type, now.AddDays(((int)type - (int)MilestoneType.RoundEnd) * 7 + 3))));
@@ -72,7 +70,7 @@ public static class DemoData
         var quota = stopped.SetQuota(mentor, 5, began);
         stopped.Open(began);
         entry.Register(quota, began).Approve(began);
-        db.Add(stopped);      
+        db.Add(stopped);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -102,23 +100,23 @@ public static class DemoData
         var quota = round.SetQuota(supervisor, 5, start);
         round.Open(start);
         var thesis = entry.Register(quota, start).Approve(start);
-        async Task<FileRef> PdfAsync(string fileName)
+        async Task<FileRef> PdfAsync(string fileName, int stageNumber)
         {
-            var pdf = new PdfDocumentBuilder();
-            pdf.AddPage(PageSize.A4);
-            using var content = new MemoryStream(pdf.Build());
+            using var content = new MemoryStream(await DemoReport.BuildAsync(student.FullName, supervisor.FullName, name, stageNumber));
             return await files.StageAsync(new Upload(fileName, "application/pdf", content), 10 * 1024 * 1024, true, default);
         }
 
-        foreach (var stage in thesis.Progress)
+        var number = 0;
+        foreach (var stage in thesis.Progress.OrderBy(x => x.SubmissionDeadline.At))
         {
-            stage.Submit(await PdfAsync("bao-cao-tien-do.pdf"), "Hoàn thành các chức năng theo kế hoạch.",
+            number++;
+            stage.Submit(await PdfAsync($"bao-cao-tien-do-{number}.pdf", number), "Hoàn thành các chức năng theo kế hoạch.",
                 stage.SubmissionDeadline.At.AddDays(-1));
             stage.CommentOnProgress("Đúng tiến độ, cần bổ sung kiểm thử.", stage.SubmissionDeadline.At);
             stage.PublishComment(stage.SubmissionDeadline.At);
         }
 
-        var file = await PdfAsync("bao-cao-cuoi.pdf");
+        var file = await PdfAsync("bao-cao-cuoi.pdf", 0);
         var submitted = At(MilestoneType.FinalReport).AddDays(-1);
         thesis.SubmitFinal("Hệ thống quản lý thư viện số", file, submitted);
         thesis.ConfirmEligibility(submitted.AddHours(1));
