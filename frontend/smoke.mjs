@@ -126,13 +126,56 @@ try{
  await go(mentor,'chat');
  assert.match(await mentor.locator('#room').innerText(),/Đợt chờ công bố · 2026-2027/);
  await go(mentor,'grading');
- assert.equal(await mentor.locator('#rounds').innerText(),'Tất cả các đợt');
- for(const name of ['Đợt chờ công bố','Đợt có đồ án dở dang'])await mentor.locator('#page').getByText(name).first().waitFor();
+ const chosen=page=>page.locator('#filter-round option:checked').innerText();
+ assert.equal(await chosen(mentor),'Tất cả các đợt');
+ for(const name of ['Đợt chờ công bố','Đợt có đồ án dở dang'])await mentor.locator('[data-thesis]').getByText(name).first().waitFor();
  for(const name of ['evaluate','dossiers','grading']){
   await go(reviewer,name);
-  assert.equal(await reviewer.locator('#rounds').innerText(),'Tất cả các đợt');
+  assert.equal(await chosen(reviewer),'Tất cả các đợt');
   await reviewer.locator('#page').getByText('Đợt chờ công bố').first().waitFor({state:'attached'});
  }
+ // Hồ sơ còn hạn, chưa nhập điểm đứng đầu. Lọc theo đợt và MSSV không làm mất điểm đang gõ.
+ const cards=reviewer.locator('[data-thesis]:visible');
+ const total=await cards.count();
+ assert.ok(total>1);
+ assert.match(await cards.first().innerText(),/Vũ Đức Nam[^]*Còn hạn nhập điểm/);
+ assert.match(await cards.last().innerText(),/Đã hết hạn nhập điểm/);
+ await cards.first().locator('[name=value]').first().fill('7.5');
+ await reviewer.selectOption('#filter-round','Đợt đang nhập điểm · 2026-2027');
+ await reviewer.fill('#filter-text','20260002');
+ assert.equal(await cards.count(),1);
+ assert.match(await cards.innerText(),/Vũ Đức Nam/);
+ await reviewer.fill('#filter-text','20260003');
+ await reviewer.getByText('Không có hồ sơ phù hợp với bộ lọc.').waitFor();
+ assert.equal(await cards.count(),0);
+ await reviewer.click('#filter-clear');
+ assert.equal(await cards.count(),total);
+ assert.equal(await chosen(reviewer),'Tất cả các đợt');
+ assert.equal(await cards.first().locator('[name=value]').first().inputValue(),'7.5');
+ for(const name of ['evaluate','dossiers']){
+  await go(reviewer,name);
+  const all=await reviewer.locator('#picked option').count();
+  await reviewer.fill('#filter-text','hoang thu trang');
+  assert.equal(await reviewer.locator('#picked option').count(),1);
+  await reviewer.locator('#detail').getByText('Hoàng Thu Trang · 20260003').waitFor();
+  assert.ok(await reviewer.locator('#filter-text').evaluate(el=>el===document.activeElement));
+  await reviewer.fill('#filter-text','khong co');
+  await reviewer.getByText('Không có hồ sơ phù hợp với bộ lọc.').waitFor();
+  assert.equal(await reviewer.locator('#detail').isVisible(),false);
+  await reviewer.click('#filter-clear');
+  assert.equal(await reviewer.locator('#picked option').count(),all);
+  await reviewer.locator('#detail').getByText('Hoàng Thu Trang · 20260003').waitFor();
+  // Tải hồ sơ lỗi khi chỉ còn một kết quả thì vẫn thử lại được.
+  const detail=/\/api\/(reviews|defenses)\/[^/]+$/;
+  await reviewer.route(detail,route=>route.abort());
+  await reviewer.fill('#filter-text','20260002');
+  await reviewer.locator('#retry').waitFor();
+  await reviewer.unroute(detail);
+  await reviewer.click('#retry');
+  await reviewer.locator('#detail').getByText('Vũ Đức Nam · 20260002').waitFor();
+  await reviewer.click('#filter-clear');
+ }
+ console.log('Đã kiểm tra lọc theo đợt và tìm sinh viên');
  await go(reviewer,'notices');
  const reminder=await reviewer.locator('#page').getByText('Nhắc trước').first().innerText();
  assert.match(reminder,/hạn \d{2}:\d{2} \d{1,2}\/\d{1,2}\/\d{2}/);
