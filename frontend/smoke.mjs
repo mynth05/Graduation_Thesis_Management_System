@@ -183,6 +183,45 @@ try{
   await reviewer.locator('#detail').getByText('Vũ Đức Nam · 20260002').waitFor();
   await reviewer.click('#filter-clear');
  }
+ // Hồ sơ đầu tiên lỗi ngay khi vào trang: bộ lọc vẫn hiện và vẫn mở được hồ sơ khác.
+ for(const name of ['evaluate','dossiers']){
+  await go(reviewer,name);
+  const broken=await reviewer.locator('#picked').inputValue();
+  await go(reviewer,'notices');
+  const target=new RegExp('/api/(reviews|defenses)/'+broken+'$');
+  await reviewer.route(target,route=>route.abort());
+  await go(reviewer,name);
+  await reviewer.locator('#detail #retry').waitFor();
+  assert.ok(await reviewer.locator('#filter-text').isVisible());
+  const other=reviewer.locator(`#picked option:not([value="${broken}"])`).first();
+  const student=(await other.innerText()).split(' · ').slice(0,2).join(' · ');
+  await reviewer.selectOption('#picked',await other.getAttribute('value'));
+  await reviewer.locator('#detail').getByText(student).waitFor();
+  await reviewer.unroute(target);
+ }
+ // Các đợt trùng tên và năm học vẫn là lựa chọn riêng, mỗi lựa chọn chỉ trả hồ sơ của đợt đó.
+ const lists=/\/api\/(grading|reviews|defenses)$/;
+ await reviewer.route(lists,async route=>{
+  const response=await route.fetch();
+  await route.fulfill({response,json:(await response.json()).map(x=>({...x,round:'Đợt trùng tên · 2026-2027'}))});
+ });
+ for(const [name,path] of [['grading','grading'],['evaluate','reviews'],['dossiers','defenses']]){
+  await go(reviewer,'notices');
+  const loaded=reviewer.waitForResponse(r=>new URL(r.url()).pathname==='/api/'+path);
+  await go(reviewer,name);
+  const items=await (await loaded).json(),ids=[...new Set(items.map(x=>x.roundId))];
+  assert.ok(ids.length>1&&!ids.includes(undefined));
+  const labels=await reviewer.locator('#filter-round option').allInnerTexts();
+  assert.equal(new Set(labels).size,ids.length+1);
+  for(const id of ids){
+   await reviewer.selectOption('#filter-round',id);
+   const found=await reviewer.locator(name==='grading'?'[data-thesis]:visible h2':'#picked option').allInnerTexts();
+   const codes=items.filter(x=>x.roundId===id).map(x=>x.studentCode);
+   assert.deepEqual(found.map(text=>text.split(' · ')[1]).sort(),codes.sort());
+  }
+  await reviewer.click('#filter-clear');
+ }
+ await reviewer.unroute(lists);
  console.log('Đã kiểm tra lọc theo đợt và tìm sinh viên');
  await go(reviewer,'dossiers');
  const report=reviewer.locator('[data-download$="/final-report"]').first();

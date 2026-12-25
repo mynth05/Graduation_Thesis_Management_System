@@ -5,7 +5,7 @@ using ThesisManagement.Domain.Entities;
 namespace ThesisManagement.Application.PeerReview;
 
 public sealed record ReviewThesisItem(Guid ThesisId, string StudentCode, string StudentName, string? Title,
-    DateTimeOffset? AssignedAt, string Round);
+    DateTimeOffset? AssignedAt, Guid RoundId, string Round);
 
 public sealed record ReviewCommentDto(int Stage, string Content, bool MissingSubmission, DateTimeOffset? PublishedAt);
 
@@ -49,7 +49,7 @@ public sealed class ReviewDossierService(IReviewAccessStore store, ICurrentUser 
         return theses.OrderBy(t => t.Student.StudentCode)
             .Select(t => new ReviewThesisItem(t.Id, t.Student.StudentCode, t.Student.FullName,
                 t.OfficialReport?.Title, t.Review?.AssignedAt,
-                t.Round.Name + " · " + t.Round.AcademicYear)).ToArray();
+                t.Round.Id, t.Round.Name + " · " + t.Round.AcademicYear)).ToArray();
     }
 
     public async Task<ReviewDossierDto> DossierAsync(Guid thesisId, CancellationToken token) =>

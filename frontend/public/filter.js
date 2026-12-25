@@ -5,13 +5,16 @@ const plain=text=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'
 // Bộ lọc nhớ riêng cho từng trang trong phiên, nên lưu điểm xong vẫn giữ nguyên.
 export function filterBar(list){
  const saved=(s.filters??={})[s.path]??={round:'',text:''};
- const rounds=[...new Set(list.map(x=>x.round))];
- if(!rounds.includes(saved.round))saved.round='';
+ // Lọc theo Id đợt. Hai đợt trùng tên và năm học thì ghi thêm mã để phân biệt ở mọi chỗ hiện tên đợt.
+ const names=new Map(list.map(x=>[x.roundId,x.round])),all=[...names.values()];
+ for(const x of list)if(all.filter(name=>name===names.get(x.roundId)).length>1)x.round+=' · mã '+x.roundId.slice(-6);
+ const rounds=[...new Map(list.map(x=>[x.roundId,{id:x.roundId,name:x.round}])).values()];
+ if(!names.has(saved.round))saved.round='';
  const matches=()=>{
   const text=plain(saved.text);
-  return list.filter(x=>(!saved.round||x.round===saved.round)&&(plain(x.studentName).includes(text)||plain(x.studentCode).includes(text)));
+  return list.filter(x=>(!saved.round||x.roundId===saved.round)&&(plain(x.studentName).includes(text)||plain(x.studentCode).includes(text)));
  };
- const html=box('',`<div class="filters"><label>Đợt đồ án${select('filter-round',[{id:'',name:'Tất cả các đợt'},...rounds.map(name=>({id:name,name}))],x=>x.name,'Lọc theo đợt',saved.round)}</label>
+ const html=box('',`<div class="filters"><label>Đợt đồ án${select('filter-round',[{id:'',name:'Tất cả các đợt'},...rounds],x=>x.name,'Lọc theo đợt',saved.round)}</label>
  <label>Tìm sinh viên<input id="filter-text" type="search" class="form-control" placeholder="Tên hoặc MSSV" autocomplete="off" value="${esc(saved.text)}"></label></div>
  <div class="line"><small id="filter-count" role="status"></small><button type="button" id="filter-clear" class="btn btn-light">${icon('x-lg')} Xóa bộ lọc</button></div>
  <div id="filter-none" hidden>${empty('Không có hồ sơ phù hợp với bộ lọc.')}</div>`);
@@ -31,12 +34,10 @@ export function filterBar(list){
  }};
 }
 // Trang xem từng hồ sơ: bộ lọc thu gọn ô chọn, chỉ phần chi tiết được tải lại nên không mất chỗ đang gõ.
-export async function browse(key,list,label,detail){
- const bar=filterBar(list),first=bar.matches();
- let shown=first.find(x=>x.id===s[key])||first[0],turn=0,dirty=false;
- if(shown)s[key]=shown.id;
- const view=shown?await detail(shown):null;
- return {html:`<div class="stack">${bar.html}${select('picked',[],()=>'',label)}<div id="detail">${view?.html??''}</div></div>`,mount(){
+export function browse(key,list,label,detail){
+ const bar=filterBar(list);
+ let shown,turn=0,dirty=false;
+ return {html:`<div class="stack">${bar.html}${select('picked',[],()=>'',label)}<div id="detail"></div></div>`,mount(){
   const pick=$('#picked'),area=$('#detail');
   const open=async item=>{
    const id=++turn;shown=item;s[key]=item.id;dirty=false;
@@ -64,6 +65,9 @@ export async function browse(key,list,label,detail){
    if(item&&(!dirty||confirm('Nội dung chưa lưu sẽ mất. Vẫn chuyển sang đồ án khác?')))open(item);
    show(bar.matches());
   };
-  view?.mount();bar.mount(show);
+  // Bộ lọc có sẵn trước khi tải hồ sơ, nên lần tải đầu lỗi vẫn chọn được hồ sơ khác.
+  const first=bar.matches(),start=first.find(x=>x.id===s[key])||first[0];
+  if(start)open(start);
+  bar.mount(show);
  }};
 }

@@ -5,7 +5,7 @@ using ThesisManagement.Domain.Entities;
 namespace ThesisManagement.Application.Committees;
 
 public sealed record CommitteeThesisItem(Guid ThesisId, string StudentCode, string StudentName, string? Title,
-    DateTimeOffset Start, DateTimeOffset End, string Round);
+    DateTimeOffset Start, DateTimeOffset End, Guid RoundId, string Round);
 
 public sealed record CommitteeDossierDto(Guid ThesisId, string StudentCode, string StudentName,
     string SupervisorName, string ReviewerName, string? Title, string? FileName,
@@ -32,7 +32,7 @@ public sealed class CommitteeDossierService(ICommitteeDossierStore store, ICurre
         return theses.OrderBy(t => t.Committee!.Start).ThenBy(t => t.Student.StudentCode)
             .Select(t => new CommitteeThesisItem(t.Id, t.Student.StudentCode, t.Student.FullName,
                 t.OfficialReport?.Title, t.Committee!.Start, t.Committee.End,
-                t.Round.Name + " · " + t.Round.AcademicYear)).ToArray();
+                t.Round.Id, t.Round.Name + " · " + t.Round.AcademicYear)).ToArray();
     }
 
     public async Task<CommitteeDossierDto> DossierAsync(Guid thesisId, CancellationToken token)
