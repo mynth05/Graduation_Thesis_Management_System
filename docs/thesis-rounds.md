@@ -1,5 +1,7 @@
 # Quản lý đợt và kiểm tra điều kiện làm đồ án
 
+> Ghi chép trong quá trình phát triển, giữ lại để tham khảo. Hiện trạng cuối cùng xem ở [README](../README.md) và báo cáo.
+
 Phạm vi gồm UC19 và UC21 của Hiếu, theo đặc tả trong báo cáo OOP và [phân công](Phân%20công%20công%20việc.md). Xem thêm [mô hình nền tảng](domain-implementation.md).
 
 ## Luồng quản trị

@@ -1,5 +1,7 @@
 # Phân công công việc
 
+> Ghi chép trong quá trình phát triển, giữ lại để tham khảo. Hiện trạng cuối cùng xem ở [README](../README.md) và báo cáo.
+
 Hệ thống quản lý đồ án/khóa luận tốt nghiệp và tiến độ hướng dẫn sinh viên
 
 Cập nhật ngày 17/12/2026 — kế hoạch 7 ngày của nhóm
