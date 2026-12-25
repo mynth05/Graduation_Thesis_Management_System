@@ -4,7 +4,7 @@ Hệ thống quản lý đồ án tốt nghiệp và tiến độ hướng dẫn
 
 ## Bản trình diễn và vấn đáp
 
-Sau khi cài thư viện frontend, chạy `python -X utf8 scripts/package.py` tại thư mục gốc để tạo `.local-demo/GTMS-win-x64.zip`. Xem [hướng dẫn bản Windows](docs/chay-ban-demo.md) và [kịch bản vấn đáp](docs/van-dap-hieu.md).
+Sau khi cài thư viện frontend, chạy `python -X utf8 scripts/package.py` tại thư mục gốc để tạo `.local-demo/GTMS-win-x64.zip`. Xem [hướng dẫn bản Windows](docs/chay-ban-demo.md) 
 
 ## Chạy demo cục bộ trên Windows
 
