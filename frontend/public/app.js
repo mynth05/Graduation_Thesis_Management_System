@@ -38,11 +38,13 @@ const routes={
 };
 let expiry,revision=0;
 function logout(){
+ document.title='Đăng nhập · Đồ án HUST';
  clearTimeout(expiry);revision++;s.hub?.stop();Object.keys(s).forEach(k=>delete s[k]);
  sessionStorage.removeItem('access');document.body.className='';history.replaceState(null,'',location.pathname);
  $('#app').replaceChildren($('#login').content.cloneNode(true));
  $('#eye').onclick=()=>{
   const input=$('[name=password]');input.type=input.type==='text'?'password':'text';
+  $('#eye').setAttribute('aria-label',input.type==='password'?'Hiện mật khẩu':'Ẩn mật khẩu');
   $('#eye').innerHTML=icon(input.type==='password'?'eye':'eye-slash');
  };
  bind('#signin',async data=>{
@@ -163,7 +165,7 @@ async function dashboard(){
  }
  const timeline=upcoming.slice(0,5).map(m=>{const d=new Date(m.at);return line(`<div class="d-flex align-items-center gap-3"><div class="datebox"><b>${d.getDate()}</b><small>Tháng ${d.getMonth()+1}</small></div><div><b>${milestones[m.type]}</b><br><small>${date(m.at)}</small></div></div>`)}).join('');
  return {html:`<div class="hero"><div><p class="eyebrow">TỔNG QUAN · ${roles[s.role].toUpperCase()}</p><h1>Xin chào, ${esc(s.user.fullName)}!</h1>
- <p class="mb-3">${esc(title)}</p>${action}</div><img src="/campus.svg" alt=""></div>
+ <p class="mb-3">${esc(title)}</p>${action}</div></div>
  ${s.role==='Student'?'':scoreWindow(r)}<div class="grid mb-4">${cards}</div><div class="split">${box('Các mốc sắp tới',timeline||empty('Chưa có mốc sắp tới.'))}
  ${box('Thông báo chưa đọc',noticeList(alerts.slice(0,4))+link('notices','Xem tất cả'))}</div>`};
 }
