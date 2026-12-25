@@ -98,7 +98,7 @@ async function render(){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+path));
   const rounds=await api('rounds');if(id!==revision)return;
   s.roundId=rounds.find(x=>x.id===s.roundId)?.id||rounds[0]?.id;
-  $('#rounds').innerHTML=['chat','notices','evaluate','dossiers','grading'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):s.role==='Lecturer'?'Chưa có đợt hướng dẫn':'Chưa có đợt đồ án';
+  $('#rounds').innerHTML=['evaluate','dossiers','grading'].includes(path)?'':['chat','notices'].includes(path)?'Tất cả các đợt':rounds.length?select('round',rounds,x=>x.name+' · '+x.academicYear,'Đợt đồ án',s.roundId):s.role==='Lecturer'?'Chưa có đợt hướng dẫn':'Chưa có đợt đồ án';
   if($('#round'))$('#round').onchange=e=>{s.roundId=e.target.value;s.thesisId=null;render()};
   s.base='rounds/'+s.roundId;
   const round=s.roundId?await api(s.base):null;if(id!==revision)return;
