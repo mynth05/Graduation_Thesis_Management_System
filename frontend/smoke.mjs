@@ -11,8 +11,12 @@ async function login(role,width=1360){
  await page.goto('https://localhost:7259/');
  await page.fill('[name=email]',role+'@campus.test');
  await page.fill('[name=password]',process.env.GTMS_DEMO_PASSWORD);
+ await page.click('#eye');
+ assert.equal(await page.locator('#eye').getAttribute('aria-label'),'Ẩn mật khẩu');
+ await page.click('#eye');
  await page.click('#signin button.btn-primary');
  await page.waitForSelector('.hero');
+ assert.ok(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundImage.includes('hust-campus.png')));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log('Đăng nhập',role,width);
  return page;
@@ -290,6 +294,7 @@ try{
  console.log('Đã kiểm tra ngày giờ kiểu Việt Nam');
  await student.click('.logout');
  await student.waitForSelector('#signin');
+ assert.equal(await student.title(),'Đăng nhập · Đồ án HUST');
  assert.deepEqual(errors,[]);
  console.log('Đã kiểm tra tiến độ, nháp, công bố, kết quả, PDF cuối, thông báo và đăng xuất');
 }finally{await browser.close()}

@@ -30,15 +30,19 @@ with tempfile.TemporaryDirectory(dir=scratch) as directory:
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as bundle:
         for name in ("ThesisManagement.API.exe", "appsettings.json"):
             bundle.write(output / name, "app/" + name)
-        web = output / "wwwroot"
-        if not (web / "index.html").is_file() or not (web / "vendor").is_dir():
+        web = root / "frontend" / "public"
+        if not all((web / asset).is_file() for asset in ("index.html", "hust-campus.png", "vendor/bootstrap.min.css")):
             raise RuntimeError("Thiếu giao diện hoặc thư viện frontend.")
+        bundle.write(web / "hust-campus.png", "app/wwwroot/hust-campus.png")
         for path in sorted(web.rglob("*")):
             if path.is_file() and path.suffix.lower() in {".html", ".js", ".css", ".svg", ".woff", ".woff2"}:
                 bundle.write(path, "app/wwwroot/" + path.relative_to(web).as_posix())
         bundle.write(root / "scripts/demo.py", "scripts/demo.py")
         bundle.write(root / "docs/chay-ban-demo.md", "HUONG-DAN.md")
         bundle.writestr("Chay-demo.cmd", '@echo off\r\ncd /d "%~dp0"\r\npython -X utf8 scripts\\demo.py --portable\r\npause\r\n')
+    with zipfile.ZipFile(archive) as check:
+        if "app/wwwroot/hust-campus.png" not in check.namelist() or check.testzip() is not None:
+            raise RuntimeError("Gói trình diễn bị lỗi hoặc thiếu ảnh nền.")
     destination = scratch / archive.name
     os.replace(archive, destination)
     print(destination)
