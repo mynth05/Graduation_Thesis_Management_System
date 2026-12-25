@@ -1,6 +1,9 @@
-@ThesisManagement.API_HostAddress = http://localhost:5010
+@host = https://localhost:7259
 
-GET {{ThesisManagement.API_HostAddress}}/weatherforecast/
+### Kiểm tra tài liệu API trong môi trường Development
+GET {{host}}/openapi/v1.json
 Accept: application/json
 
-###
+### Yêu cầu không có JWT phải nhận HTTP 401
+GET {{host}}/api/auth/me
+Accept: application/json

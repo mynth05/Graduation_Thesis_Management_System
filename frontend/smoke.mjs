@@ -11,14 +11,22 @@ async function login(role,width=1360){
  await page.goto('https://localhost:7259/');
  await page.fill('[name=email]',role+'@campus.test');
  await page.fill('[name=password]',process.env.GTMS_DEMO_PASSWORD);
+ await page.click('#eye');
+ assert.equal(await page.locator('#eye').getAttribute('aria-label'),'Ẩn mật khẩu');
+ await page.click('#eye');
  await page.click('#signin button.btn-primary');
  await page.waitForSelector('.hero');
+ assert.ok(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundImage.includes('hust-campus.png')));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log('Đăng nhập',role,width);
  return page;
 }
 try{
  const student=await login('student');
+ const schema=await student.request.get('https://localhost:7259/openapi/v1.json');
+ assert.equal(schema.status(),200);
+ assert.ok(!Object.keys((await schema.json()).paths).some(path=>/weatherforecast/i.test(path)));
+ assert.equal((await student.request.get('https://localhost:7259/api/auth/me')).status(),401);
  const lecturer=await login('lecturer');
  const admin=await login('admin',390);
  const states=await admin.evaluate(async()=>{
@@ -176,6 +184,16 @@ try{
   await reviewer.click('#filter-clear');
  }
  console.log('Đã kiểm tra lọc theo đợt và tìm sinh viên');
+ await go(reviewer,'dossiers');
+ const report=reviewer.locator('[data-download$="/final-report"]').first();
+ await report.waitFor();
+ const download=reviewer.waitForEvent('download');
+ await report.click();
+ const pdfFile=await download;
+ assert.equal(await pdfFile.failure(),null);
+ const {readFile}=await import('node:fs/promises');
+ const bytes=await readFile(await pdfFile.path());
+ assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
  await go(reviewer,'notices');
  const reminder=await reviewer.locator('#page').getByText('Nhắc trước').first().innerText();
  assert.match(reminder,/hạn \d{2}:\d{2} \d{1,2}\/\d{1,2}\/\d{2}/);
@@ -319,6 +337,7 @@ try{
  console.log('Đã kiểm tra ngày giờ kiểu Việt Nam');
  await student.click('.logout');
  await student.waitForSelector('#signin');
+ assert.equal(await student.title(),'Đăng nhập · Đồ án HUST');
  assert.deepEqual(errors,[]);
  console.log('Đã kiểm tra tiến độ, nháp, công bố, kết quả, PDF cuối, thông báo và đăng xuất');
 }finally{await browser.close()}
